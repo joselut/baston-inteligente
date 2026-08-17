@@ -5,33 +5,19 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>Bastón Inteligente ISES</title>
 
-<!-- Firebase -->
 <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
 <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
 <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
 
 <style>
-:root{
-  --ises-azul:#1a237e;
-  --ises-celeste:#00bcd4;
-  --ok:#4CAF50;
-  --alerta:#ff5722;
-  --fondo:#f5f7fa;
-}
+:root{--ises-azul:#1a237e;--ises-celeste:#00bcd4;--ok:#4CAF50;--alerta:#ff5722;--fondo:#f5f7fa}
 *{box-sizing:border-box;font-family:'Segoe UI',Roboto,Arial,sans-serif}
 body{margin:0;padding:0;background:var(--fondo);color:#222;line-height:1.5}
-header{background:linear-gradient(135deg,var(--ises-azul),#283593);color:#fff;padding:16px;text-align:center;position:relative}
-header img{height:48px;vertical-align:middle;margin-right:10px;border-radius:6px;background:#fff;padding:4px}
+header{background:linear-gradient(135deg,var(--ises-azul),#283593);color:#fff;padding:16px;text-align:center}
+header img{height:56px;vertical-align:middle;margin-right:10px;border-radius:8px;background:#fff;padding:4px}
 header h1{margin:6px 0 0;font-size:20px}
 .sub{font-size:13px;opacity:.9}
-
-/* Accesibilidad: botones grandes, alto contraste */
-.btn{
-  display:block;width:100%;padding:18px;border:none;border-radius:12px;
-  font-size:18px;font-weight:700;color:#fff;cursor:pointer;margin:10px 0;
-  text-align:center;text-decoration:none;
-  -webkit-tap-highlight-color:transparent;transition:transform .1s
-}
+.btn{display:block;width:100%;padding:18px;border:none;border-radius:12px;font-size:18px;font-weight:700;color:#fff;cursor:pointer;margin:10px 0;text-align:center;text-decoration:none;-webkit-tap-highlight-color:transparent}
 .btn:active{transform:scale(.98)}
 .btn-ises{background:linear-gradient(135deg,var(--ises-celeste),#0097a7)}
 .btn-ble{background:#2196F3}
@@ -39,68 +25,54 @@ header h1{margin:6px 0 0;font-size:20px}
 .btn-alert{background:var(--alerta)}
 .btn-sec{background:#607d8b}
 .btn:disabled{background:#bdbdbd;color:#555}
-
-.card{background:#fff;padding:18px;border-radius:14px;margin:12px;box-shadow:0 2px 10px rgba(0,0,0,.08)}
 .status{padding:14px;border-radius:10px;text-align:center;font-weight:700;margin-bottom:10px;border:2px solid;font-size:15px}
 .ok{background:#e8f5e9;color:#1b5e20;border-color:#4CAF50}
 .error{background:#ffebee;color:#b71c1c;border-color:#f44336}
 .warn{background:#fff3e0;color:#e65100;border-color:#ff9800}
 .info{background:#e3f2fd;color:#0d47a1;border-color:#2196F3}
-
 .dato{display:flex;justify-content:space-between;padding:12px 0;border-bottom:1px solid #e0e0e0;font-size:16px}
 .dato strong{color:#333}
 .alerta{background:var(--alerta);color:#fff;padding:16px;border-radius:12px;text-align:center;font-weight:700;display:none;margin-top:10px;font-size:18px}
-
+#map{height:240px;background:#e3f2fd;border-radius:12px;display:flex;align-items:center;justify-content:center;margin:10px 0;overflow:hidden}
+#map iframe{width:100%;height:100%;border:none}
+small{color:#666;font-size:12px}
+.instruccion{background:#fffde7;padding:12px;border-radius:10px;font-size:14px;color:#5d4037;margin-top:10px;border-left:4px solid #fbc02d}
 .tabs{display:flex;gap:8px;padding:12px;background:#fff;margin:0 12px;border-radius:12px}
 .tab{flex:1;padding:14px;background:#e0e0e0;border:none;border-radius:10px;cursor:pointer;font-weight:700;font-size:15px}
 .tab.activa{background:var(--ises-azul);color:#fff}
-
 .seccion{display:none;padding-bottom:20px}
 .seccion.activa{display:block}
-
-#map{height:240px;background:#e3f2fd;border-radius:12px;display:flex;align-items:center;justify-content:center;margin:10px 0;overflow:hidden}
-#map iframe{width:100%;height:100%;border:none}
-
 input{width:100%;padding:14px;border:1px solid #ccc;border-radius:10px;font-size:16px;margin:8px 0}
-
 .lugar-card{background:#f5f5f5;padding:12px;border-radius:10px;margin:8px 0;border-left:4px solid var(--ises-celeste)}
 .lugar-card h4{margin:0 0 4px;font-size:15px}
 .lugar-card p{margin:0;font-size:13px;color:#555}
-
-.instruccion{background:#fffde7;padding:12px;border-radius:10px;font-size:14px;color:#5d4037;margin-top:10px;border-left:4px solid #fbc02d}
-
-/* Login */
 #loginScreen{position:fixed;inset:0;background:#fff;z-index:999;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px;text-align:center}
 #loginScreen h2{color:var(--ises-azul)}
 #userInfo{text-align:center;padding:8px;font-size:14px;color:#fff;background:rgba(0,0,0,.2);border-radius:8px;margin:8px 12px}
-
-/* Accesibilidad para ciegos: focus visible */
 *:focus{outline:3px solid var(--ises-celeste);outline-offset:2px}
-
-.battery{display:inline-block;width:24px;height:12px;border:2px solid #333;border-radius:3px;position:relative;margin-left:6px}
-.battery::after{content:'';position:absolute;right:-4px;top:3px;width:3px;height:6px;background:#333;border-radius:0 2px 2px 0}
-.bat-low{background:#f44336}
-.bat-med{background:#ff9800}
-.bat-high{background:#4CAF50}
-
-/* Ocultar visualmente pero mantener para lectores de pantalla */
-.sr-only{position:absolute;left:-10000px;top:auto;width:1px;height:1px;overflow:hidden}
 </style>
 </head>
 <body>
 
 <!-- PANTALLA DE LOGIN -->
 <div id="loginScreen">
-  <img src="ISES_Logo.png" alt="Logo ISES" style="height:80px;margin-bottom:10px;">
+  <img src="ISES_Logo.png" alt="Logo ISES - Instituto Superior Espíritu Santo" style="height:90px;margin-bottom:10px;">
   <h2>Bastón Inteligente ISES</h2>
-  <p style="color:#555;max-width:300px">Inicia sesión para usar el sistema de forma segura. El monitoreo remoto requiere identificación.</p>
-  <button class="btn btn-ises" onclick="loginGoogle()" style="max-width:300px;margin-top:20px;">
+  <p style="color:#555;max-width:320px">
+    Sistema de asistencia seguro.<br>
+    Inicia sesión para identificar quién usa el bastón y quién monitorea.
+  </p>
+  <button class="btn btn-ises" onclick="loginGoogle()" style="max-width:320px;margin-top:20px;">
     🔐 Iniciar sesión con Google
   </button>
-  <p style="font-size:12px;color:#777;margin-top:20px">Tu identidad protege quién puede monitorear el bastón.</p>
+  <div id="loginError" style="color:#c62828;margin-top:15px;font-size:14px;max-width:320px;"></div>
+  <p style="font-size:12px;color:#777;margin-top:20px">
+    ⚠️ Si el botón no funciona, asegúrate de abrir esta página por HTTPS<br>
+    (no como archivo de tu computadora).
+  </p>
 </div>
 
-<!-- APP PRINCIPAL (oculta hasta login) -->
+<!-- APP PRINCIPAL -->
 <div id="appPrincipal" style="display:none;">
 
 <header>
@@ -108,20 +80,18 @@ input{width:100%;padding:14px;border:1px solid #ccc;border-radius:10px;font-size
     <img src="ISES_Logo.png" alt="Logo ISES">
     <div style="text-align:left;">
       <div style="font-size:18px;font-weight:700;">Bastón Inteligente ISES</div>
-      <div class="sub">Sistema de Asistencia y Seguridad</div>
+      <div class="sub">Instituto Superior Espíritu Santo - Posadas, Misiones</div>
     </div>
   </div>
   <div id="userInfo">Usuario no identificado</div>
 </header>
 
-<!-- TABS -->
-<div class="tabs" role="tablist" aria-label="Modos de uso">
+<div class="tabs" role="tablist">
   <button class="tab activa" onclick="mostrarTab('gateway',this)" role="tab" aria-selected="true">📱 Conectar al Celular</button>
   <button class="tab" onclick="mostrarTab('remoto',this)" role="tab" aria-selected="false">🖥️ Seguimiento Remoto</button>
 </div>
 
-<!-- ==================== MODO: CONECTAR AL CELULAR ==================== -->
-<!-- Diseñado para persona ciega: botones enormes, feedback por voz -->
+<!-- ==================== CONECTAR AL CELULAR ==================== -->
 <div id="gateway" class="seccion activa" role="tabpanel">
 
   <div class="card">
@@ -150,7 +120,7 @@ input{width:100%;padding:14px;border:1px solid #ccc;border-radius:10px;font-size
     <div class="dato"><span>Latitud:</span><strong id="lat">--</strong></div>
     <div class="dato"><span>Longitud:</span><strong id="lng">--</strong></div>
     <div class="dato"><span>Precisión:</span><strong id="prec">--</strong></div>
-    <button class="btn btn-ble" id="btnGPS" onclick="activarGPS()" aria-label="Activar G P S del celular">
+    <button class="btn btn-ble" id="btnGPS" onclick="activarGPS()" aria-label="Activar GPS del celular">
       📍 Activar GPS del Celular
     </button>
     <div class="instruccion">
@@ -189,14 +159,14 @@ input{width:100%;padding:14px;border:1px solid #ccc;border-radius:10px;font-size
 
 </div>
 
-<!-- ==================== MODO: SEGUIMIENTO REMOTO ==================== -->
+<!-- ==================== SEGUIMIENTO REMOTO ==================== -->
 <div id="remoto" class="seccion" role="tabpanel">
 
   <div class="card">
     <h2>🔍 Seguimiento Remoto Seguro</h2>
     <p style="font-size:14px;color:#555">
       Solo los usuarios autenticados con el Device ID correcto pueden monitorear. 
-      Ingresa el ID que aparece en el bastón.
+      Ingresa el ID que aparece en el Monitor Serial del bastón.
     </p>
     <input type="text" id="inputID" placeholder="Ej: BASTON_A1B2C3D4" aria-label="Device ID del bastón">
     <button class="btn btn-ises" onclick="iniciarVistaRemota()">👁️ Iniciar Seguimiento</button>
@@ -226,25 +196,45 @@ input{width:100%;padding:14px;border:1px solid #ccc;border-radius:10px;font-size
 
 </div>
 
-</div><!-- /appPrincipal -->
+</div>
 
 <script>
 // ============================================================
 // CONFIGURACIÓN FIREBASE - REEMPLAZA CON TUS CREDENCIALES
 // ============================================================
 const firebaseConfig = {
-  apiKey: "AIzaSyCXRoT0rw9DZq227T6qdiALndkK1Hxk9n0",
-  authDomain: "bastoninteligente-4ad0e.firebaseapp.com",
-  databaseURL: "https://bastoninteligente-4ad0e-default-rtdb.firebaseio.com",
-  projectId: "bastoninteligente-4ad0e",
-  storageBucket: "bastoninteligente-4ad0e.firebasestorage.app",
-  messagingSenderId: "901885533037",
-  appId: "1:901885533037:web:dfd9fbab1649bf10815864"
+  apiKey: "TU_API_KEY",
+  authDomain: "TU_PROYECTO.firebaseapp.com",
+  databaseURL: "https://TU_PROYECTO-default-rtdb.firebaseio.com",
+  projectId: "TU_PROYECTO",
+  storageBucket: "TU_PROYECTO.appspot.com",
+  messagingSenderId: "123456789",
+  appId: "1:123456789:web:abcdef"
 };
 firebase.initializeApp(firebaseConfig);
 const auth = firebase.auth();
 const database = firebase.database();
 const provider = new firebase.auth.GoogleAuthProvider();
+
+// ============================================================
+// VERIFICACIÓN DE PROTOCOLO SEGURO
+// ============================================================
+if (!window.isSecureContext) {
+  document.body.innerHTML = `
+    <div style="padding:30px;text-align:center;font-family:Arial;">
+      <h2 style="color:#c62828;">⚠️ Conexión No Segura</h2>
+      <p style="font-size:16px;color:#444;max-width:500px;margin:20px auto;">
+        Estás abriendo esta página como archivo local (<code>file://</code>).<br><br>
+        <b>Firebase Authentication requiere HTTPS.</b><br><br>
+        Debes acceder por la URL de GitHub Pages:<br>
+        <code style="background:#f5f5f5;padding:8px;border-radius:4px;">
+          https://TUUSUARIO.github.io/TUREPO/
+        </code>
+      </p>
+    </div>
+  `;
+  throw new Error("Protocolo no seguro");
+}
 
 // ============================================================
 // VARIABLES GLOBALES
@@ -255,59 +245,80 @@ let bleDevice = null;
 let bleChar = null;
 let gpsActivo = false;
 let ultimaPos = null;
-let ultimoObstaculo = null; // Para compartir obstáculos cercanos
+let ultimoObstaculo = null;
 
 // ============================================================
-// 1. AUTENTICACIÓN CON GOOGLE
+// 1. AUTENTICACIÓN CON GOOGLE (REDIRECT - compatible móvil y PC)
 // ============================================================
 function loginGoogle() {
-  auth.signInWithPopup(provider)
-    .then(result => {
-      currentUser = result.user;
-      console.log("Logueado:", currentUser.displayName);
-      entrarApp();
-    })
-    .catch(err => {
-      alert("Error de login: " + err.message);
-    });
+  const errDiv = document.getElementById('loginError');
+  errDiv.textContent = 'Conectando con Google...';
+  
+  // Usar REDIRECT en lugar de POPUP (funciona en móvil y PC)
+  auth.signInWithRedirect(provider);
 }
+
+// Capturar resultado cuando vuelve del redirect
+auth.getRedirectResult()
+  .then((result) => {
+    if (result.user) {
+      console.log("Login redirect OK:", result.user.displayName);
+    }
+  })
+  .catch((error) => {
+    console.error("Error redirect:", error);
+    const errDiv = document.getElementById('loginError');
+    let mensaje = "Error al iniciar sesión.";
+    
+    if (error.code === 'auth/popup-closed-by-user') {
+      mensaje = "La ventana de inicio de sesión se cerró antes de completar el proceso. Intenta de nuevo.";
+    } else if (error.code === 'auth/cancelled-popup-request') {
+      mensaje = "Se canceló la solicitud de inicio de sesión.";
+    } else if (error.code === 'auth/operation-not-supported-in-this-environment') {
+      mensaje = "Esta página debe abrirse por HTTPS (no como archivo local). Usa la URL de GitHub Pages.";
+    } else if (error.code === 'auth/unauthorized-domain') {
+      mensaje = "Este dominio no está autorizado en Firebase. Ve a Firebase Console → Authentication → Settings → Authorized domains y agrega: " + location.hostname;
+    } else {
+      mensaje = "Error: " + error.message;
+    }
+    
+    errDiv.textContent = mensaje;
+  });
+
+// Observador de estado de autenticación
+auth.onAuthStateChanged((user) => {
+  if (user) {
+    currentUser = user;
+    console.log("Usuario activo:", user.displayName);
+    entrarApp();
+  } else {
+    document.getElementById('loginScreen').style.display = 'flex';
+    document.getElementById('appPrincipal').style.display = 'none';
+  }
+});
 
 function entrarApp() {
   document.getElementById('loginScreen').style.display = 'none';
   document.getElementById('appPrincipal').style.display = 'block';
   document.getElementById('userInfo').textContent = "👤 " + currentUser.displayName + " | " + currentUser.email;
   document.getElementById('userName').textContent = currentUser.displayName;
-  
-  // Leer en voz alta para accesibilidad
   hablar("Bienvenido a Bastón Inteligente ISES. Modo conectar al celular activo.");
 }
 
-auth.onAuthStateChanged(user => {
-  if (user) {
-    currentUser = user;
-    entrarApp();
-  }
-});
-
 // ============================================================
-// 2. NAVEGACIÓN TABS
+// 2. NAVEGACIÓN
 // ============================================================
 function mostrarTab(id, btn) {
   document.querySelectorAll('.seccion').forEach(s => s.classList.remove('activa'));
-  document.querySelectorAll('.tab').forEach(t => {
-    t.classList.remove('activa');
-    t.setAttribute('aria-selected','false');
-  });
+  document.querySelectorAll('.tab').forEach(t => {t.classList.remove('activa');t.setAttribute('aria-selected','false');});
   document.getElementById(id).classList.add('activa');
   btn.classList.add('activa');
   btn.setAttribute('aria-selected','true');
-  
-  if(id==='gateway') hablar("Modo conectar al celular");
-  else hablar("Modo seguimiento remoto");
+  hablar(id==='gateway' ? "Modo conectar al celular" : "Modo seguimiento remoto");
 }
 
 // ============================================================
-// 3. BLUETOOTH BLE (Web Bluetooth)
+// 3. BLUETOOTH BLE
 // ============================================================
 async function conectarBLE() {
   const btn = document.getElementById('btnBLE');
@@ -315,7 +326,7 @@ async function conectarBLE() {
 
   if (!navigator.bluetooth) {
     status.className = 'status error';
-    status.innerHTML = '❌ Web Bluetooth no disponible. Usa Chrome Android.';
+    status.innerHTML = '❌ Web Bluetooth no disponible. Usa Chrome en Android.';
     hablar("Error. Navegador no compatible con Bluetooth.");
     return;
   }
@@ -374,27 +385,22 @@ function procesarDatosBLE(event) {
       document.getElementById('cloudStatus').innerHTML = '✅ Subiendo datos como:<br><b>' + deviceID + '</b>';
     }
 
-    // Mostrar datos
     document.getElementById('g_df').textContent = d.df + ' mm';
     document.getElementById('g_dr').textContent = d.dr + ' mm';
     document.getElementById('g_ang').textContent = d.ang + '°';
     document.getElementById('g_mod').textContent = d.mod;
-    document.getElementById('batBaston').textContent = d.bat + '%';
+    document.getElementById('batBaston').textContent = (d.bat || '--') + '%';
     
-    // Alerta visual y sonora
-    const peligro = (d.df < 500 || d.dr < 500);
     const critico = (d.df < 300 || d.dr < 300);
     document.getElementById('g_alerta').style.display = critico ? 'block' : 'none';
     
     if (critico && !document.getElementById('g_alerta').dataset.spoken) {
       hablar("Atención. Obstáculo muy cercano.");
       document.getElementById('g_alerta').dataset.spoken = "1";
-      // Vibrar celular si es posible
       if (navigator.vibrate) navigator.vibrate([300,100,300]);
     }
     if (!critico) delete document.getElementById('g_alerta').dataset.spoken;
 
-    // Activar botón compartir obstáculo si hay algo cercano
     const btnObs = document.getElementById('btnShareObs');
     if (d.df < 500 || d.dr < 500) {
       btnObs.disabled = false;
@@ -408,7 +414,7 @@ function procesarDatosBLE(event) {
 }
 
 // ============================================================
-// 4. GPS DEL CELULAR
+// 4. GPS
 // ============================================================
 function activarGPS() {
   const btn = document.getElementById('btnGPS');
@@ -471,7 +477,7 @@ function subirAFirebase(datos) {
 }
 
 // ============================================================
-// 5. LUGARES DESTACADOS (OpenStreetMap - Gratis)
+// 5. LUGARES DESTACADOS
 // ============================================================
 function buscarLugares(tipo) {
   if (!ultimaPos) {
@@ -484,20 +490,9 @@ function buscarLugares(tipo) {
   cont.innerHTML = '<p style="color:#666;">Buscando ' + tipo + ' cercanos...</p>';
   hablar("Buscando " + tipo.replace('_',' ') + " cercanos.");
 
-  // Overpass API (OpenStreetMap) - gratuita
-  const query = `
-    [out:json][timeout:10];
-    (
-      node["amenity"="${tipo}"](around:1500,${ultimaPos.lat},${ultimaPos.lng});
-      way["amenity"="${tipo}"](around:1500,${ultimaPos.lat},${ultimaPos.lng});
-    );
-    out center 5;
-  `;
+  const query = `[out:json][timeout:10];(node["amenity"="${tipo}"](around:1500,${ultimaPos.lat},${ultimaPos.lng});way["amenity"="${tipo}"](around:1500,${ultimaPos.lat},${ultimaPos.lng}););out center 5;`;
   
-  fetch('https://overpass-api.de/api/interpreter', {
-    method: 'POST',
-    body: query
-  })
+  fetch('https://overpass-api.de/api/interpreter', {method:'POST',body:query})
   .then(r => r.json())
   .then(data => {
     cont.innerHTML = '';
@@ -517,14 +512,11 @@ function buscarLugares(tipo) {
     });
     hablar("Se encontraron " + Math.min(data.elements.length,5) + " lugares cercanos.");
   })
-  .catch(() => {
-    cont.innerHTML = '<p style="color:#666;">Error de conexión al buscar lugares.</p>';
-  });
+  .catch(() => { cont.innerHTML = '<p style="color:#666;">Error de conexión al buscar lugares.</p>'; });
 }
 
 function calcDist(lat1,lon1,lat2,lon2){
-  const R=6371e3;
-  const toRad=a=>a*Math.PI/180;
+  const R=6371e3; const toRad=a=>a*Math.PI/180;
   const dLat=toRad(lat2-lat1), dLon=toRad(lon2-lon1);
   const a=Math.sin(dLat/2)**2+Math.cos(toRad(lat1))*Math.cos(toRad(lat2))*Math.sin(dLon/2)**2;
   return R*2*Math.atan2(Math.sqrt(a),Math.sqrt(1-a));
@@ -542,7 +534,6 @@ function compartirWhatsApp() {
 function compartirObstaculo() {
   if (!ultimaPos || !ultimoObstaculo) return;
   const msg = `🦯 *ALERTA BASTÓN ISES*\n⚠️ Obstáculo detectado a ${ultimoObstaculo.df}mm (frente) y ${ultimoObstaculo.dr}mm (lateral).\n📍 https://maps.google.com/?q=${ultimaPos.lat},${ultimaPos.lng}\n🕐 ${new Date().toLocaleString()}`;
-  
   if (navigator.share) {
     navigator.share({ title: 'Alerta Bastón ISES', text: msg });
   } else {
@@ -559,7 +550,7 @@ function iniciarVistaRemota() {
   const status = document.getElementById('remoteStatus');
   if (!id || !id.startsWith('BASTON_')) {
     status.className = 'status error';
-    status.innerHTML = '❌ ID inválido. Ej: BASTON_A1B2C3D4';
+    status.innerHTML = '❌ ID inválido. Ejemplo: BASTON_A1B2C3D4';
     return;
   }
   if (remoteListener) remoteListener.off();
@@ -571,7 +562,7 @@ function iniciarVistaRemota() {
     const data = snapshot.val();
     if (!data) {
       status.className = 'status warn';
-      status.innerHTML = '⚠️ Sin datos para ' + id + '. El bastón puede estar apagado.';
+      status.innerHTML = '⚠️ Sin datos para ' + id + '. El bastón puede estar apagado o el celular gateway desconectado.';
       return;
     }
     status.className = 'status ok';
@@ -605,7 +596,7 @@ function compartirRemoto() {
 }
 
 // ============================================================
-// 8. UTILIDADES DE ACCESIBILIDAD
+// 8. UTILIDADES
 // ============================================================
 function hablar(texto) {
   if ('speechSynthesis' in window) {
@@ -614,11 +605,6 @@ function hablar(texto) {
     u.rate = 1.1;
     speechSynthesis.speak(u);
   }
-}
-
-// Verificar HTTPS al inicio
-if (!window.isSecureContext) {
-  alert("⚠️ Esta página debe abrirse por HTTPS (GitHub Pages) para que funcionen Bluetooth y GPS.");
 }
 </script>
 </body>
