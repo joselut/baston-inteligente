@@ -3,170 +3,312 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Baston Inteligente - Monitoreo</title>
+<title>Bastón Inteligente ISES</title>
+
+<!-- Firebase -->
 <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
 <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+
 <style>
-*{box-sizing:border-box;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif}
-body{margin:0;padding:12px;background:#f0f2f5;line-height:1.4}
-.card{background:#fff;padding:16px;border-radius:14px;margin:10px 0;box-shadow:0 2px 8px rgba(0,0,0,0.08)}
-h2{margin:0 0 10px;font-size:17px;color:#222}
-.dato{display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid #eee;font-size:15px}
-.btn{background:#4CAF50;color:#fff;border:none;padding:14px;border-radius:10px;cursor:pointer;width:100%;font-size:16px;margin:6px 0;font-weight:600;-webkit-tap-highlight-color:transparent}
+:root{
+  --ises-azul:#1a237e;
+  --ises-celeste:#00bcd4;
+  --ok:#4CAF50;
+  --alerta:#ff5722;
+  --fondo:#f5f7fa;
+}
+*{box-sizing:border-box;font-family:'Segoe UI',Roboto,Arial,sans-serif}
+body{margin:0;padding:0;background:var(--fondo);color:#222;line-height:1.5}
+header{background:linear-gradient(135deg,var(--ises-azul),#283593);color:#fff;padding:16px;text-align:center;position:relative}
+header img{height:48px;vertical-align:middle;margin-right:10px;border-radius:6px;background:#fff;padding:4px}
+header h1{margin:6px 0 0;font-size:20px}
+.sub{font-size:13px;opacity:.9}
+
+/* Accesibilidad: botones grandes, alto contraste */
+.btn{
+  display:block;width:100%;padding:18px;border:none;border-radius:12px;
+  font-size:18px;font-weight:700;color:#fff;cursor:pointer;margin:10px 0;
+  text-align:center;text-decoration:none;
+  -webkit-tap-highlight-color:transparent;transition:transform .1s
+}
+.btn:active{transform:scale(.98)}
+.btn-ises{background:linear-gradient(135deg,var(--ises-celeste),#0097a7)}
 .btn-ble{background:#2196F3}
 .btn-wa{background:#25D366}
-.btn:disabled{background:#ccc;color:#666}
-.status{padding:14px;border-radius:10px;text-align:center;font-weight:bold;margin-bottom:10px;font-size:14px;border:2px solid}
-.ok{background:#e8f5e9;color:#2e7d32;border-color:#4CAF50}
-.error{background:#ffebee;color:#c62828;border-color:#f44336}
-.warn{background:#fff3e0;color:#ef6c00;border-color:#ff9800}
-.info{background:#e3f2fd;color:#1565c0;border-color:#2196F3}
-.alerta{background:#ff5722;color:#fff;padding:14px;border-radius:10px;text-align:center;font-weight:bold;display:none;margin-top:10px;font-size:16px}
-#map{height:200px;background:#e3f2fd;border-radius:10px;display:flex;align-items:center;justify-content:center;margin:10px 0;flex-direction:column;text-align:center;padding:10px}
-#map iframe{width:100%;height:100%;border:none;border-radius:8px}
-small{color:#666;font-size:12px}
-.instruccion{background:#f5f5f5;padding:12px;border-radius:8px;font-size:13px;color:#444;margin-top:8px;line-height:1.5}
-input{width:100%;padding:12px;border:1px solid #ddd;border-radius:8px;font-size:16px;margin:8px 0}
-.seccion{display:none}
+.btn-alert{background:var(--alerta)}
+.btn-sec{background:#607d8b}
+.btn:disabled{background:#bdbdbd;color:#555}
+
+.card{background:#fff;padding:18px;border-radius:14px;margin:12px;box-shadow:0 2px 10px rgba(0,0,0,.08)}
+.status{padding:14px;border-radius:10px;text-align:center;font-weight:700;margin-bottom:10px;border:2px solid;font-size:15px}
+.ok{background:#e8f5e9;color:#1b5e20;border-color:#4CAF50}
+.error{background:#ffebee;color:#b71c1c;border-color:#f44336}
+.warn{background:#fff3e0;color:#e65100;border-color:#ff9800}
+.info{background:#e3f2fd;color:#0d47a1;border-color:#2196F3}
+
+.dato{display:flex;justify-content:space-between;padding:12px 0;border-bottom:1px solid #e0e0e0;font-size:16px}
+.dato strong{color:#333}
+.alerta{background:var(--alerta);color:#fff;padding:16px;border-radius:12px;text-align:center;font-weight:700;display:none;margin-top:10px;font-size:18px}
+
+.tabs{display:flex;gap:8px;padding:12px;background:#fff;margin:0 12px;border-radius:12px}
+.tab{flex:1;padding:14px;background:#e0e0e0;border:none;border-radius:10px;cursor:pointer;font-weight:700;font-size:15px}
+.tab.activa{background:var(--ises-azul);color:#fff}
+
+.seccion{display:none;padding-bottom:20px}
 .seccion.activa{display:block}
-.tabs{display:flex;gap:6px;margin-bottom:10px}
-.tab{flex:1;padding:12px;background:#e0e0e0;border:none;border-radius:8px;cursor:pointer;font-weight:600;font-size:14px}
-.tab.activa{background:#2196F3;color:#fff}
+
+#map{height:240px;background:#e3f2fd;border-radius:12px;display:flex;align-items:center;justify-content:center;margin:10px 0;overflow:hidden}
+#map iframe{width:100%;height:100%;border:none}
+
+input{width:100%;padding:14px;border:1px solid #ccc;border-radius:10px;font-size:16px;margin:8px 0}
+
+.lugar-card{background:#f5f5f5;padding:12px;border-radius:10px;margin:8px 0;border-left:4px solid var(--ises-celeste)}
+.lugar-card h4{margin:0 0 4px;font-size:15px}
+.lugar-card p{margin:0;font-size:13px;color:#555}
+
+.instruccion{background:#fffde7;padding:12px;border-radius:10px;font-size:14px;color:#5d4037;margin-top:10px;border-left:4px solid #fbc02d}
+
+/* Login */
+#loginScreen{position:fixed;inset:0;background:#fff;z-index:999;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px;text-align:center}
+#loginScreen h2{color:var(--ises-azul)}
+#userInfo{text-align:center;padding:8px;font-size:14px;color:#fff;background:rgba(0,0,0,.2);border-radius:8px;margin:8px 12px}
+
+/* Accesibilidad para ciegos: focus visible */
+*:focus{outline:3px solid var(--ises-celeste);outline-offset:2px}
+
+.battery{display:inline-block;width:24px;height:12px;border:2px solid #333;border-radius:3px;position:relative;margin-left:6px}
+.battery::after{content:'';position:absolute;right:-4px;top:3px;width:3px;height:6px;background:#333;border-radius:0 2px 2px 0}
+.bat-low{background:#f44336}
+.bat-med{background:#ff9800}
+.bat-high{background:#4CAF50}
+
+/* Ocultar visualmente pero mantener para lectores de pantalla */
+.sr-only{position:absolute;left:-10000px;top:auto;width:1px;height:1px;overflow:hidden}
 </style>
 </head>
 <body>
 
-<h1>🦯 Baston Inteligente</h1>
-
-<!-- ALERTA CRÍTICA: Contexto no seguro -->
-<div id="securityBanner" class="card" style="display:none;background:#ffebee;border:2px solid #f44336;">
-  <h2 style="color:#c62828;">⚠️ Conexión No Segura</h2>
-  <p style="color:#444;font-size:15px;">
-    Estás abriendo esta página como archivo local o por HTTP.<br><br>
-    <b>Chrome bloquea GPS y Bluetooth en páginas sin HTTPS.</b><br><br>
-    <b>Solución:</b> Sube esta página a <b>GitHub Pages</b> o <b>Netlify</b> para obtener HTTPS gratis.
-  </p>
+<!-- PANTALLA DE LOGIN -->
+<div id="loginScreen">
+  <img src="ISES_Logo.png" alt="Logo ISES" style="height:80px;margin-bottom:10px;">
+  <h2>Bastón Inteligente ISES</h2>
+  <p style="color:#555;max-width:300px">Inicia sesión para usar el sistema de forma segura. El monitoreo remoto requiere identificación.</p>
+  <button class="btn btn-ises" onclick="loginGoogle()" style="max-width:300px;margin-top:20px;">
+    🔐 Iniciar sesión con Google
+  </button>
+  <p style="font-size:12px;color:#777;margin-top:20px">Tu identidad protege quién puede monitorear el bastón.</p>
 </div>
 
-<div class="tabs">
-  <button class="tab activa" onclick="mostrarTab('gateway',this)">📱 Modo Celular</button>
-  <button class="tab" onclick="mostrarTab('remoto',this)">🖥️ Modo Remoto</button>
+<!-- APP PRINCIPAL (oculta hasta login) -->
+<div id="appPrincipal" style="display:none;">
+
+<header>
+  <div style="display:flex;align-items:center;justify-content:center;gap:10px;">
+    <img src="ISES_Logo.png" alt="Logo ISES">
+    <div style="text-align:left;">
+      <div style="font-size:18px;font-weight:700;">Bastón Inteligente ISES</div>
+      <div class="sub">Sistema de Asistencia y Seguridad</div>
+    </div>
+  </div>
+  <div id="userInfo">Usuario no identificado</div>
+</header>
+
+<!-- TABS -->
+<div class="tabs" role="tablist" aria-label="Modos de uso">
+  <button class="tab activa" onclick="mostrarTab('gateway',this)" role="tab" aria-selected="true">📱 Conectar al Celular</button>
+  <button class="tab" onclick="mostrarTab('remoto',this)" role="tab" aria-selected="false">🖥️ Seguimiento Remoto</button>
 </div>
 
-<!-- ========== MODO CELULAR (Gateway) ========== -->
-<div id="gateway" class="seccion activa">
+<!-- ==================== MODO: CONECTAR AL CELULAR ==================== -->
+<!-- Diseñado para persona ciega: botones enormes, feedback por voz -->
+<div id="gateway" class="seccion activa" role="tabpanel">
 
   <div class="card">
-    <h2>🔐 Identificación del Bastón</h2>
-    <div id="idStatus" class="status info">Conecta el bastón por Bluetooth</div>
+    <h2>🔐 Estado del Sistema</h2>
+    <div id="idStatus" class="status info">Esperando conexión Bluetooth</div>
     <div class="dato"><span>Device ID:</span><strong id="deviceID">--</strong></div>
-    <button class="btn btn-ble" id="btnBLE" onclick="conectarBLE()">🔗 Conectar Bastón (Bluetooth)</button>
-    <button class="btn" id="btnDesconectar" onclick="desconectarBLE()" style="display:none;background:#f44336;">Desconectar</button>
+    <div class="dato"><span>Batería Bastón:</span><strong id="batBaston">--</strong></div>
+    <button class="btn btn-ble" id="btnBLE" onclick="conectarBLE()" aria-label="Conectar bastón por bluetooth">
+      🔗 Conectar Bastón (Bluetooth)
+    </button>
+    <button class="btn btn-sec" id="btnDesconectar" onclick="desconectarBLE()" style="display:none;">
+      Desconectar Bastón
+    </button>
   </div>
 
   <div class="card">
-    <h2>📡 Estado de la Nube</h2>
-    <div id="cloudStatus" class="status warn">Esperando conexión BLE...</div>
-    <div class="dato"><span>Último dato:</span><strong id="lastUpload">--</strong></div>
+    <h2>📡 Nube y Seguridad</h2>
+    <div id="cloudStatus" class="status warn">Esperando datos del bastón</div>
+    <div class="dato"><span>Último envío:</span><strong id="lastUpload">--</strong></div>
+    <div class="dato"><span>Usuario:</span><strong id="userName">--</strong></div>
   </div>
 
   <div class="card">
     <h2>📍 Mi Ubicación GPS</h2>
-    <div id="gpsStatus" class="status warn">Presiona el botón azul después de conectar</div>
+    <div id="gpsStatus" class="status warn">GPS del celular inactivo</div>
     <div class="dato"><span>Latitud:</span><strong id="lat">--</strong></div>
     <div class="dato"><span>Longitud:</span><strong id="lng">--</strong></div>
     <div class="dato"><span>Precisión:</span><strong id="prec">--</strong></div>
-    <button class="btn btn-ble" id="btnGPS" onclick="activarGPS()">📍 Activar GPS del Celular</button>
+    <button class="btn btn-ble" id="btnGPS" onclick="activarGPS()" aria-label="Activar G P S del celular">
+      📍 Activar GPS del Celular
+    </button>
     <div class="instruccion">
-      <b>¿No funciona?</b><br>
-      1. Asegúrate de usar Chrome (no Samsung Internet).<br>
-      2. Toca el 🔒 arriba en la barra de dirección → Permisos → Ubicación → Permitir.<br>
-      3. Recarga la página (F5).
+      <b>¿Problemas?</b> Toca el candado 🔒 arriba en Chrome → Permisos del sitio → Ubicación → Permitir. Recarga la página.
     </div>
   </div>
 
   <div class="card">
-    <h2>⚠️ Sensores del Bastón (En Vivo)</h2>
-    <div class="dato"><span>Fijo (VL53L0X):</span><strong id="g_df">-- mm</strong></div>
-    <div class="dato"><span>Rotativo (TOF10120):</span><strong id="g_dr">-- mm</strong></div>
-    <div class="dato"><span>Ángulo:</span><strong id="g_ang">--°</strong></div>
-    <div class="dato"><span>Modo:</span><strong id="g_mod">--</strong></div>
-    <div id="g_alerta" class="alerta">⚠️ OBSTÁCULO CERCANO</div>
+    <h2>⚠️ Sensores en Vivo</h2>
+    <div class="dato"><span>Obstáculo Frente:</span><strong id="g_df">-- mm</strong></div>
+    <div class="dato"><span>Obstáculo Lado:</span><strong id="g_dr">-- mm</strong></div>
+    <div class="dato"><span>Ángulo Barrido:</span><strong id="g_ang">--°</strong></div>
+    <div class="dato"><span>Modo Vibración:</span><strong id="g_mod">--</strong></div>
+    <div id="g_alerta" class="alerta" role="alert" aria-live="assertive">⚠️ OBSTÁCULO MUY CERCANO</div>
+  </div>
+
+  <div class="card">
+    <h2>🏥 Lugares Destacados Cercanos</h2>
+    <div id="lugaresLista" style="margin-top:8px;">
+      <p style="color:#666;font-size:14px;">Activa el GPS para buscar hospitales, paradas y lugares públicos cercanos.</p>
+    </div>
+    <button class="btn btn-ises" onclick="buscarLugares('hospital')" style="margin-top:8px;">🏥 Hospitales</button>
+    <button class="btn btn-ises" onclick="buscarLugares('bus_station')">🚌 Paradas de Ómnibus</button>
+    <button class="btn btn-ises" onclick="buscarLugares('school')">🏫 Colegios</button>
+    <button class="btn btn-ises" onclick="buscarLugares('pharmacy')">💊 Farmacias</button>
+  </div>
+
+  <div class="card">
+    <h2>📤 Compartir y Alertar</h2>
+    <button class="btn btn-wa" onclick="compartirWhatsApp()">📱 Compartir Ubicación por WhatsApp</button>
+    <button class="btn btn-alert" onclick="compartirObstaculo()" id="btnShareObs" disabled>⚠️ Compartir Obstáculo Cercano</button>
+    <p style="font-size:13px;color:#666;margin-top:8px;">
+      El botón de obstáculo se activa cuando el bastón detecta algo a menos de 50 cm.
+    </p>
   </div>
 
 </div>
 
-<!-- ========== MODO REMOTO ========== -->
-<div id="remoto" class="seccion">
+<!-- ==================== MODO: SEGUIMIENTO REMOTO ==================== -->
+<div id="remoto" class="seccion" role="tabpanel">
+
   <div class="card">
-    <h2>🔍 Monitoreo Remoto</h2>
-    <p style="font-size:14px;color:#555">Ingresa el Device ID exacto del bastón.</p>
-    <input type="text" id="inputID" placeholder="Ej: BASTON_A1B2C3D4">
-    <button class="btn" style="background:#FF9800" onclick="iniciarVistaRemota()">👁️ Ver en Tiempo Real</button>
-    <div id="remoteStatus" class="status info" style="margin-top:10px;">Ingresa un ID y presiona el botón</div>
+    <h2>🔍 Seguimiento Remoto Seguro</h2>
+    <p style="font-size:14px;color:#555">
+      Solo los usuarios autenticados con el Device ID correcto pueden monitorear. 
+      Ingresa el ID que aparece en el bastón.
+    </p>
+    <input type="text" id="inputID" placeholder="Ej: BASTON_A1B2C3D4" aria-label="Device ID del bastón">
+    <button class="btn btn-ises" onclick="iniciarVistaRemota()">👁️ Iniciar Seguimiento</button>
+    <div id="remoteStatus" class="status info" style="margin-top:10px;">Ingresa un Device ID válido</div>
   </div>
 
   <div class="card" id="remoteData" style="display:none;">
-    <h2>📍 Ubicación del Bastón</h2>
-    <div id="map" style="height:220px;padding:0;overflow:hidden;">
-      <iframe id="r_iframe" src="" allowfullscreen style="width:100%;height:100%;border:none;"></iframe>
+    <h2>📍 Ubicación del Usuario</h2>
+    <div id="map">
+      <iframe id="r_iframe" src="" allowfullscreen title="Mapa de ubicación"></iframe>
     </div>
     <div class="dato"><span>Latitud:</span><strong id="r_lat">--</strong></div>
     <div class="dato"><span>Longitud:</span><strong id="r_lng">--</strong></div>
     <div class="dato"><span>Última vez:</span><strong id="r_time">--</strong></div>
+    <div class="dato"><span>Batería del Bastón:</span><strong id="r_bat">--</strong></div>
   </div>
 
   <div class="card" id="remoteSensors" style="display:none;">
-    <h2>⚠️ Sensores</h2>
+    <h2>⚠️ Estado de Sensores</h2>
     <div class="dato"><span>Fijo:</span><strong id="r_df">-- mm</strong></div>
     <div class="dato"><span>Rotativo:</span><strong id="r_dr">-- mm</strong></div>
     <div class="dato"><span>Ángulo:</span><strong id="r_ang">--°</strong></div>
     <div class="dato"><span>Modo:</span><strong id="r_mod">--</strong></div>
-    <div id="r_alerta" class="alerta">⚠️ OBSTÁCULO CERCANO</div>
-    <button class="btn btn-wa" onclick="compartirRemoto()">📤 Compartir ubicación</button>
+    <div id="r_alerta" class="alerta" role="alert">⚠️ OBSTÁCULO DETECTADO CERCA DEL USUARIO</div>
+    <button class="btn btn-wa" onclick="compartirRemoto()">📤 Compartir esta Ubicación</button>
   </div>
+
 </div>
 
+</div><!-- /appPrincipal -->
+
 <script>
-// ===== CONFIGURACIÓN FIREBASE (REEMPLAZA CON TUS DATOS) =====
+// ============================================================
+// CONFIGURACIÓN FIREBASE - REEMPLAZA CON TUS CREDENCIALES
+// ============================================================
 const firebaseConfig = {
-  apiKey: "TU_API_KEY",
-  authDomain: "TU_PROYECTO.firebaseapp.com",
-  databaseURL: "https://TU_PROYECTO-default-rtdb.firebaseio.com",
-  projectId: "TU_PROYECTO",
-  storageBucket: "TU_PROYECTO.appspot.com",
-  messagingSenderId: "123456789",
-  appId: "1:123456789:web:abcdef"
+  apiKey: "AIzaSyCXRoT0rw9DZq227T6qdiALndkK1Hxk9n0",
+  authDomain: "bastoninteligente-4ad0e.firebaseapp.com",
+  databaseURL: "https://bastoninteligente-4ad0e-default-rtdb.firebaseio.com",
+  projectId: "bastoninteligente-4ad0e",
+  storageBucket: "bastoninteligente-4ad0e.firebasestorage.app",
+  messagingSenderId: "901885533037",
+  appId: "1:901885533037:web:dfd9fbab1649bf10815864"
 };
 firebase.initializeApp(firebaseConfig);
+const auth = firebase.auth();
 const database = firebase.database();
+const provider = new firebase.auth.GoogleAuthProvider();
 
-// ===== VARIABLES =====
+// ============================================================
+// VARIABLES GLOBALES
+// ============================================================
+let currentUser = null;
 let deviceID = null;
 let bleDevice = null;
-let bleCharacteristic = null;
+let bleChar = null;
 let gpsActivo = false;
 let ultimaPos = null;
+let ultimoObstaculo = null; // Para compartir obstáculos cercanos
 
-// ===== VERIFICAR HTTPS AL CARGAR =====
-window.onload = function() {
-  if (!window.isSecureContext) {
-    document.getElementById('securityBanner').style.display = 'block';
-    document.getElementById('btnBLE').disabled = true;
-    document.getElementById('btnGPS').disabled = true;
-    document.getElementById('idStatus').className = 'status error';
-    document.getElementById('idStatus').innerHTML = '❌ HTTPS requerido para Bluetooth y GPS';
-  }
-};
-
-function mostrarTab(id, btn) {
-  document.querySelectorAll('.seccion').forEach(s => s.classList.remove('activa'));
-  document.querySelectorAll('.tab').forEach(t => t.classList.remove('activa'));
-  document.getElementById(id).classList.add('activa');
-  btn.classList.add('activa');
+// ============================================================
+// 1. AUTENTICACIÓN CON GOOGLE
+// ============================================================
+function loginGoogle() {
+  auth.signInWithPopup(provider)
+    .then(result => {
+      currentUser = result.user;
+      console.log("Logueado:", currentUser.displayName);
+      entrarApp();
+    })
+    .catch(err => {
+      alert("Error de login: " + err.message);
+    });
 }
 
-// ===== BLE =====
+function entrarApp() {
+  document.getElementById('loginScreen').style.display = 'none';
+  document.getElementById('appPrincipal').style.display = 'block';
+  document.getElementById('userInfo').textContent = "👤 " + currentUser.displayName + " | " + currentUser.email;
+  document.getElementById('userName').textContent = currentUser.displayName;
+  
+  // Leer en voz alta para accesibilidad
+  hablar("Bienvenido a Bastón Inteligente ISES. Modo conectar al celular activo.");
+}
+
+auth.onAuthStateChanged(user => {
+  if (user) {
+    currentUser = user;
+    entrarApp();
+  }
+});
+
+// ============================================================
+// 2. NAVEGACIÓN TABS
+// ============================================================
+function mostrarTab(id, btn) {
+  document.querySelectorAll('.seccion').forEach(s => s.classList.remove('activa'));
+  document.querySelectorAll('.tab').forEach(t => {
+    t.classList.remove('activa');
+    t.setAttribute('aria-selected','false');
+  });
+  document.getElementById(id).classList.add('activa');
+  btn.classList.add('activa');
+  btn.setAttribute('aria-selected','true');
+  
+  if(id==='gateway') hablar("Modo conectar al celular");
+  else hablar("Modo seguimiento remoto");
+}
+
+// ============================================================
+// 3. BLUETOOTH BLE (Web Bluetooth)
+// ============================================================
 async function conectarBLE() {
   const btn = document.getElementById('btnBLE');
   const status = document.getElementById('idStatus');
@@ -174,11 +316,12 @@ async function conectarBLE() {
   if (!navigator.bluetooth) {
     status.className = 'status error';
     status.innerHTML = '❌ Web Bluetooth no disponible. Usa Chrome Android.';
+    hablar("Error. Navegador no compatible con Bluetooth.");
     return;
   }
 
   btn.disabled = true;
-  btn.textContent = 'Buscando...';
+  btn.textContent = 'Buscando bastón...';
 
   try {
     bleDevice = await navigator.bluetooth.requestDevice({
@@ -188,21 +331,23 @@ async function conectarBLE() {
 
     const server = await bleDevice.gatt.connect();
     const service = await server.getPrimaryService('6e400001-b5a3-f393-e0a9-e50e24dcca9e');
-    bleCharacteristic = await service.getCharacteristic('6e400003-b5a3-f393-e0a9-e50e24dcca9e');
+    bleChar = await service.getCharacteristic('6e400003-b5a3-f393-e0a9-e50e24dcca9e');
 
-    await bleCharacteristic.startNotifications();
-    bleCharacteristic.addEventListener('characteristicvaluechanged', procesarDatosBLE);
+    await bleChar.startNotifications();
+    bleChar.addEventListener('characteristicvaluechanged', procesarDatosBLE);
 
     status.className = 'status ok';
-    status.innerHTML = '✅ Bastón conectado';
+    status.innerHTML = '✅ Bastón conectado por Bluetooth';
     btn.style.display = 'none';
     document.getElementById('btnDesconectar').style.display = 'block';
+    hablar("Bastón conectado correctamente.");
 
   } catch (err) {
     btn.disabled = false;
     btn.textContent = '🔗 Conectar Bastón (Bluetooth)';
     status.className = 'status error';
     status.innerHTML = '❌ ' + err.message;
+    hablar("Error al conectar. Intenta de nuevo.");
   }
 }
 
@@ -214,42 +359,65 @@ function desconectarBLE() {
   document.getElementById('btnDesconectar').style.display = 'none';
   document.getElementById('idStatus').className = 'status info';
   document.getElementById('idStatus').innerHTML = 'Desconectado';
+  deviceID = null;
 }
 
 function procesarDatosBLE(event) {
   const value = new TextDecoder().decode(event.target.value);
   try {
     const d = JSON.parse(value);
+    
     if (d.id && !deviceID) {
       deviceID = d.id;
       document.getElementById('deviceID').textContent = deviceID;
       document.getElementById('cloudStatus').className = 'status ok';
-      document.getElementById('cloudStatus').innerHTML = '✅ Subiendo como:<br><b>' + deviceID + '</b>';
+      document.getElementById('cloudStatus').innerHTML = '✅ Subiendo datos como:<br><b>' + deviceID + '</b>';
     }
+
+    // Mostrar datos
     document.getElementById('g_df').textContent = d.df + ' mm';
     document.getElementById('g_dr').textContent = d.dr + ' mm';
     document.getElementById('g_ang').textContent = d.ang + '°';
     document.getElementById('g_mod').textContent = d.mod;
-    document.getElementById('g_alerta').style.display = (d.df < 300 || d.dr < 300) ? 'block' : 'none';
+    document.getElementById('batBaston').textContent = d.bat + '%';
+    
+    // Alerta visual y sonora
+    const peligro = (d.df < 500 || d.dr < 500);
+    const critico = (d.df < 300 || d.dr < 300);
+    document.getElementById('g_alerta').style.display = critico ? 'block' : 'none';
+    
+    if (critico && !document.getElementById('g_alerta').dataset.spoken) {
+      hablar("Atención. Obstáculo muy cercano.");
+      document.getElementById('g_alerta').dataset.spoken = "1";
+      // Vibrar celular si es posible
+      if (navigator.vibrate) navigator.vibrate([300,100,300]);
+    }
+    if (!critico) delete document.getElementById('g_alerta').dataset.spoken;
+
+    // Activar botón compartir obstáculo si hay algo cercano
+    const btnObs = document.getElementById('btnShareObs');
+    if (d.df < 500 || d.dr < 500) {
+      btnObs.disabled = false;
+      ultimoObstaculo = {df: d.df, dr: d.dr, ang: d.ang, mod: d.mod};
+    } else {
+      btnObs.disabled = true;
+    }
 
     if (gpsActivo && ultimaPos) subirAFirebase(d);
   } catch (e) { console.error(e); }
 }
 
-// ===== GPS =====
+// ============================================================
+// 4. GPS DEL CELULAR
+// ============================================================
 function activarGPS() {
   const btn = document.getElementById('btnGPS');
   const status = document.getElementById('gpsStatus');
 
-  if (!window.isSecureContext) {
-    status.className = 'status error';
-    status.innerHTML = '❌ GPS bloqueado: la página debe abrirse por HTTPS (no como archivo).';
-    return;
-  }
-
   if (!navigator.geolocation) {
     status.className = 'status error';
     status.innerHTML = '❌ Tu navegador no soporta GPS.';
+    hablar("Error. G P S no disponible.");
     return;
   }
 
@@ -264,8 +432,9 @@ function activarGPS() {
       document.getElementById('lng').textContent = pos.coords.longitude.toFixed(6);
       document.getElementById('prec').textContent = pos.coords.accuracy.toFixed(1) + ' m';
       status.className = 'status ok';
-      status.innerHTML = '✅ GPS activo';
+      status.innerHTML = '✅ GPS activo y preciso';
       btn.textContent = '✅ GPS Activo';
+      hablar("G P S activado correctamente.");
 
       navigator.geolocation.watchPosition((p) => {
         ultimaPos = { lat: p.coords.latitude, lng: p.coords.longitude, prec: p.coords.accuracy };
@@ -278,11 +447,10 @@ function activarGPS() {
       btn.textContent = '📍 Reintentar Activar GPS';
       status.className = 'status error';
       if (err.code === 1) {
-        status.innerHTML = '❌ Permiso denegado.<br><small>Android: toca el 🔒 arriba → Permisos del sitio → Ubicación → Permitir. Luego recarga.</small>';
-      } else if (err.code === 2) {
-        status.innerHTML = '❌ GPS apagado o sin señal.';
+        status.innerHTML = '❌ Permiso denegado.<br><small>Toca el 🔒 arriba → Ubicación → Permitir. Recarga.</small>';
+        hablar("Permiso de ubicación denegado.");
       } else {
-        status.innerHTML = '❌ Error: ' + err.message;
+        status.innerHTML = '❌ ' + err.message;
       }
     },
     { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
@@ -290,10 +458,11 @@ function activarGPS() {
 }
 
 function subirAFirebase(datos) {
-  if (!deviceID || !ultimaPos) return;
+  if (!deviceID || !ultimaPos || !currentUser) return;
   const data = {
     lat: ultimaPos.lat, lng: ultimaPos.lng, precision: ultimaPos.prec,
-    df: datos.df, dr: datos.dr, ang: datos.ang, mod: datos.mod, vib: datos.vib,
+    df: datos.df, dr: datos.dr, ang: datos.ang, mod: datos.mod,
+    vib: datos.vib, bat: datos.bat, user: currentUser.email,
     timestamp: Date.now()
   };
   database.ref('devices/' + deviceID + '/data').set(data)
@@ -301,7 +470,89 @@ function subirAFirebase(datos) {
     .catch(err => console.error(err));
 }
 
-// ===== REMOTO =====
+// ============================================================
+// 5. LUGARES DESTACADOS (OpenStreetMap - Gratis)
+// ============================================================
+function buscarLugares(tipo) {
+  if (!ultimaPos) {
+    hablar("Primero activa el G P S.");
+    alert("Primero activa el GPS para buscar lugares cercanos.");
+    return;
+  }
+  
+  const cont = document.getElementById('lugaresLista');
+  cont.innerHTML = '<p style="color:#666;">Buscando ' + tipo + ' cercanos...</p>';
+  hablar("Buscando " + tipo.replace('_',' ') + " cercanos.");
+
+  // Overpass API (OpenStreetMap) - gratuita
+  const query = `
+    [out:json][timeout:10];
+    (
+      node["amenity"="${tipo}"](around:1500,${ultimaPos.lat},${ultimaPos.lng});
+      way["amenity"="${tipo}"](around:1500,${ultimaPos.lat},${ultimaPos.lng});
+    );
+    out center 5;
+  `;
+  
+  fetch('https://overpass-api.de/api/interpreter', {
+    method: 'POST',
+    body: query
+  })
+  .then(r => r.json())
+  .then(data => {
+    cont.innerHTML = '';
+    if (!data.elements || data.elements.length === 0) {
+      cont.innerHTML = '<p style="color:#666;">No se encontraron resultados cercanos.</p>';
+      return;
+    }
+    data.elements.slice(0,5).forEach(el => {
+      const lat = el.lat || el.center.lat;
+      const lon = el.lon || el.center.lon;
+      const name = el.tags.name || el.tags.amenity || 'Lugar destacado';
+      const dist = calcDist(ultimaPos.lat, ultimaPos.lng, lat, lon).toFixed(0);
+      const div = document.createElement('div');
+      div.className = 'lugar-card';
+      div.innerHTML = `<h4>📍 ${name}</h4><p>${dist} metros • <a href="https://maps.google.com/?q=${lat},${lon}" target="_blank">Ver en mapa</a></p>`;
+      cont.appendChild(div);
+    });
+    hablar("Se encontraron " + Math.min(data.elements.length,5) + " lugares cercanos.");
+  })
+  .catch(() => {
+    cont.innerHTML = '<p style="color:#666;">Error de conexión al buscar lugares.</p>';
+  });
+}
+
+function calcDist(lat1,lon1,lat2,lon2){
+  const R=6371e3;
+  const toRad=a=>a*Math.PI/180;
+  const dLat=toRad(lat2-lat1), dLon=toRad(lon2-lon1);
+  const a=Math.sin(dLat/2)**2+Math.cos(toRad(lat1))*Math.cos(toRad(lat2))*Math.sin(dLon/2)**2;
+  return R*2*Math.atan2(Math.sqrt(a),Math.sqrt(1-a));
+}
+
+// ============================================================
+// 6. COMPARTIR
+// ============================================================
+function compartirWhatsApp() {
+  if (!ultimaPos) { alert("Activa el GPS primero."); return; }
+  const msg = `🦯 *Bastón Inteligente ISES*\n📍 Ubicación: https://maps.google.com/?q=${ultimaPos.lat},${ultimaPos.lng}\n🕐 ${new Date().toLocaleString()}\n👤 ${currentUser ? currentUser.displayName : 'Usuario'}`;
+  window.open('https://wa.me/?text=' + encodeURIComponent(msg), '_blank');
+}
+
+function compartirObstaculo() {
+  if (!ultimaPos || !ultimoObstaculo) return;
+  const msg = `🦯 *ALERTA BASTÓN ISES*\n⚠️ Obstáculo detectado a ${ultimoObstaculo.df}mm (frente) y ${ultimoObstaculo.dr}mm (lateral).\n📍 https://maps.google.com/?q=${ultimaPos.lat},${ultimaPos.lng}\n🕐 ${new Date().toLocaleString()}`;
+  
+  if (navigator.share) {
+    navigator.share({ title: 'Alerta Bastón ISES', text: msg });
+  } else {
+    window.open('https://wa.me/?text=' + encodeURIComponent(msg), '_blank');
+  }
+}
+
+// ============================================================
+// 7. SEGUIMIENTO REMOTO
+// ============================================================
 let remoteListener = null;
 function iniciarVistaRemota() {
   const id = document.getElementById('inputID').value.trim().toUpperCase();
@@ -314,35 +565,60 @@ function iniciarVistaRemota() {
   if (remoteListener) remoteListener.off();
   status.className = 'status info';
   status.innerHTML = '⏳ Conectando a ' + id + '...';
+  
   remoteListener = database.ref('devices/' + id + '/data');
   remoteListener.on('value', (snapshot) => {
     const data = snapshot.val();
     if (!data) {
       status.className = 'status warn';
-      status.innerHTML = '⚠️ Sin datos para ' + id;
+      status.innerHTML = '⚠️ Sin datos para ' + id + '. El bastón puede estar apagado.';
       return;
     }
     status.className = 'status ok';
-    status.innerHTML = '✅ Conectado';
+    status.innerHTML = '✅ Conectado a ' + id;
     document.getElementById('remoteData').style.display = 'block';
     document.getElementById('remoteSensors').style.display = 'block';
+    
     document.getElementById('r_lat').textContent = data.lat.toFixed(6);
     document.getElementById('r_lng').textContent = data.lng.toFixed(6);
     document.getElementById('r_time').textContent = new Date(data.timestamp).toLocaleString();
-    document.getElementById('r_iframe').src = `https://maps.google.com/maps?q=${data.lat},${data.lng}&z=16&output=embed`;
+    document.getElementById('r_bat').textContent = (data.bat || '--') + '%';
     document.getElementById('r_df').textContent = data.df + ' mm';
     document.getElementById('r_dr').textContent = data.dr + ' mm';
     document.getElementById('r_ang').textContent = data.ang + '°';
     document.getElementById('r_mod').textContent = data.mod;
-    document.getElementById('r_alerta').style.display = (data.df < 300 || data.dr < 300) ? 'block' : 'none';
-    ultimaPos = { lat: data.lat, lng: data.lng };
+    
+    const peligro = (data.df < 300 || data.dr < 300);
+    document.getElementById('r_alerta').style.display = peligro ? 'block' : 'none';
+    
+    const mapUrl = `https://maps.google.com/maps?q=${data.lat},${data.lng}&z=16&output=embed`;
+    document.getElementById('r_iframe').src = mapUrl;
+    
+    ultimaPos = {lat: data.lat, lng: data.lng};
   });
 }
 
 function compartirRemoto() {
   if (!ultimaPos) return;
-  const msg = `🦯 Bastón Inteligente\n📍 https://maps.google.com/?q=${ultimaPos.lat},${ultimaPos.lng}`;
+  const msg = `🦯 Bastón Inteligente ISES - Seguimiento\n📍 https://maps.google.com/?q=${ultimaPos.lat},${ultimaPos.lng}`;
   window.open('https://wa.me/?text=' + encodeURIComponent(msg), '_blank');
+}
+
+// ============================================================
+// 8. UTILIDADES DE ACCESIBILIDAD
+// ============================================================
+function hablar(texto) {
+  if ('speechSynthesis' in window) {
+    const u = new SpeechSynthesisUtterance(texto);
+    u.lang = 'es-ES';
+    u.rate = 1.1;
+    speechSynthesis.speak(u);
+  }
+}
+
+// Verificar HTTPS al inicio
+if (!window.isSecureContext) {
+  alert("⚠️ Esta página debe abrirse por HTTPS (GitHub Pages) para que funcionen Bluetooth y GPS.");
 }
 </script>
 </body>
