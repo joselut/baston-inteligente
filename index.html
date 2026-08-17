@@ -76,10 +76,10 @@ input{width:100%;padding:14px;border:1px solid #ccc;border-radius:10px;font-size
 
   <div id="loginHelp" style="margin-top:16px;font-size:13px;color:#666;max-width:340px;text-align:left;display:none;background:#fffde7;padding:12px;border-radius:10px;border-left:4px solid #fbc02d;">
     <b>🔧 Solución paso a paso:</b><br>
-    1. Ve a <a href="https://console.firebase.google.com" target="_blank">Firebase Console</a> → tu proyecto.<br>
-    2. <b>Authentication → Settings → Authorized domains</b>.<br>
-    3. Agrega exactamente: <code id="dominioActual" style="background:#eee;padding:2px 6px;border-radius:4px;"></code><br>
-    4. Verifica que el método <b>Google</b> esté <b>Habilitado</b> en Sign-in method.<br>
+    1. <b>Chrome del celular:</b> Configuración → Privacidad y seguridad → <b>Cookies de terceros → Permitir</b>. No uses incógnito.<br>
+    2. Ve a <a href="https://console.firebase.google.com" target="_blank">Firebase Console</a> → tu proyecto.<br>
+    3. <b>Authentication → Sign-in method</b> → proveedor <b>Google</b> → <b>Habilitar</b> (selecciona tu email de asistencia y guarda).<br>
+    4. <b>Authentication → Settings → Authorized domains</b> → agrega exactamente: <code id="dominioActual" style="background:#eee;padding:2px 6px;border-radius:4px;"></code><br>
     5. Guarda, recarga esta página y vuelve a intentar.
   </div>
 </div>
@@ -213,7 +213,7 @@ input{width:100%;padding:14px;border:1px solid #ccc;border-radius:10px;font-size
 
 <script>
 // ============================================================
-// CONFIGURACIÓN FIREBASE - REEMPLAZA CON TUS CREDENCIALES REALES
+// CONFIGURACIÓN FIREBASE 
 // ============================================================
 const firebaseConfig = {
   apiKey: "AIzaSyCXRoT0rw9DZq227T6qdiALndkK1Hxk9n0",
@@ -288,24 +288,65 @@ const provider = new firebase.auth.GoogleAuthProvider();
 provider.setCustomParameters({ prompt: 'select_account' });
 
 // ============================================================
-// 1. AUTENTICACIÓN CON GOOGLE (REDIRECT + TIMEOUT)
+// 1. AUTENTICACIÓN CON GOOGLE (POPUP + FALLBACK REDIRECT + TIMEOUT)
 // ============================================================
+
+// Prueba de almacenamiento: si el navegador bloquea cookies/storage de
+// terceros, NINGÚN método de login de Firebase puede funcionar.
+function testStorage() {
+  try {
+    const k = '__test__';
+    sessionStorage.setItem(k, '1');
+    sessionStorage.removeItem(k);
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
 function loginGoogle() {
   const errDiv = document.getElementById('loginError');
   const btn = document.getElementById('btnLogin');
 
   errDiv.textContent = '';
+
+  // 1) Test de almacenamiento: fallo = cookies de terceros bloqueadas
+  if (!testStorage()) {
+    errDiv.innerHTML = '⚠️ <b>Cookies de terceros bloqueadas.</b><br>' +
+      'Sin ellas Google no puede iniciar sesión.<br>' +
+      'Chrome → Configuración → Privacidad y seguridad → <b>Cookies de terceros</b> → <b>Permitir cookies de terceros</b>. Luego recargá.';
+    document.getElementById('loginHelp').style.display = 'block';
+    return;
+  }
+
   btn.disabled = true;
   btn.textContent = '⏳ Conectando con Google...';
   document.getElementById('spinnerLogin').style.display = 'block';
 
-  // Marcar que iniciamos un intento de login (para detectar el retorno)
-  try { sessionStorage.setItem('loginIntento', Date.now().toString()); } catch(e) {}
-
-  auth.signInWithRedirect(provider).catch(function(err) {
-    mostrarErrorLogin(err);
-    restaurarBotonLogin();
-  });
+  // 2) Intento principal: POPUP (funciona en Chrome Android y desktop,
+  //    no depende de sessionStorage entre dominios como el redirect)
+  auth.signInWithPopup(provider)
+    .then(function() {
+      restaurarBotonLogin();
+      // onAuthStateChanged completa el ingreso
+    })
+    .catch(function(err) {
+      // Si el popup está bloqueado o no soportado, probar con REDIRECT
+      if (err.code === 'auth/popup-blocked' ||
+          err.code === 'auth/operation-not-supported-in-this-environment' ||
+          err.code === 'auth/web-storage-unsupported' ||
+          err.code === 'auth/internal-error') {
+        try { sessionStorage.setItem('loginIntento', Date.now().toString()); } catch(e) {}
+        btn.textContent = '⏳ Redirigiendo a Google...';
+        auth.signInWithRedirect(provider).catch(function(err2) {
+          mostrarErrorLogin(err2);
+          restaurarBotonLogin();
+        });
+      } else {
+        mostrarErrorLogin(err);
+        restaurarBotonLogin();
+      }
+    });
 }
 
 function restaurarBotonLogin() {
@@ -320,23 +361,32 @@ function restaurarBotonLogin() {
 function mostrarErrorLogin(error) {
   const errDiv = document.getElementById('loginError');
   const help = document.getElementById('loginHelp');
-  let mensaje = 'Error al iniciar sesión: ' + (error.message || error);
+  const codigo = error.code || 'desconocido';
+  let mensaje = 'Error al iniciar sesión. Código: ' + codigo + '. Detalle: ' + (error.message || error);
 
-  if (error.code === 'auth/popup-closed-by-user') {
-    mensaje = 'La ventana de inicio de sesión se cerró antes de terminar. Intenta de nuevo y no cierres la ventana.';
-  } else if (error.code === 'auth/cancelled-popup-request') {
+  if (codigo === 'auth/popup-closed-by-user') {
+    mensaje = 'Cerraste la ventana de Google antes de terminar. No la cierres: esperá a que vuelva sola a esta página.';
+  } else if (codigo === 'auth/cancelled-popup-request') {
     mensaje = 'Se canceló la solicitud de inicio de sesión. Intenta de nuevo.';
-  } else if (error.code === 'auth/operation-not-supported-in-this-environment') {
+  } else if (codigo === 'auth/operation-not-supported-in-this-environment') {
     mensaje = 'Esta página debe abrirse por HTTPS (no como archivo local). Usa la URL de GitHub Pages.';
-  } else if (error.code === 'auth/unauthorized-domain') {
-    mensaje = 'Dominio no autorizado en Firebase (' + location.hostname + '). Sigue la guía de abajo.';
+  } else if (codigo === 'auth/unauthorized-domain') {
+    mensaje = 'Dominio NO autorizado en Firebase: ' + location.hostname + '. Agregalo en Firebase Console → Authentication → Settings → Authorized domains (guía abajo).';
     help.style.display = 'block';
-  } else if (error.code === 'auth/network-request-failed') {
+  } else if (codigo === 'auth/operation-not-allowed') {
+    mensaje = 'El método Google está DESHABILITADO en Firebase. Habilitalo en Authentication → Sign-in method → Google (guía abajo).';
+    help.style.display = 'block';
+  } else if (codigo === 'auth/network-request-failed') {
     mensaje = 'Sin conexión a internet. Revisa tus datos móviles o WiFi.';
-  } else if (error.code === 'auth/timeout') {
+  } else if (codigo === 'auth/timeout') {
     mensaje = 'La conexión con Google tardó demasiado. Revisa tu internet e intenta de nuevo.';
-  } else if (error.code === 'auth/account-exists-with-different-credential') {
+  } else if (codigo === 'auth/account-exists-with-different-credential') {
     mensaje = 'Ya existe una cuenta con este correo usando otro método de inicio de sesión.';
+  } else if (codigo === 'auth/web-storage-unsupported') {
+    mensaje = 'Cookies de terceros bloqueadas. Chrome → Configuración → Privacidad → Cookies de terceros → Permitir. Recargá la página.';
+    help.style.display = 'block';
+  } else if (codigo === 'auth/invalid-api-key' || codigo === 'auth/api-key-not-valid') {
+    mensaje = 'La apiKey de Firebase es inválida. Revisa el firebaseConfig de este archivo.';
   }
 
   errDiv.textContent = mensaje;
@@ -371,7 +421,12 @@ function verificarIntentoFallido() {
         if (!user) {
           const errDiv = document.getElementById('loginError');
           const help = document.getElementById('loginHelp');
-          errDiv.textContent = 'No se completó el inicio de sesión con Google. Posible causa: dominio no autorizado o redirección bloqueada.';
+          errDiv.innerHTML = 'No se completó el inicio de sesión con Google.<br><br>' +
+            '<b>Revisa en este orden:</b><br>' +
+            '1. Cookies de terceros: Chrome → Configuración → Privacidad y seguridad → Cookies de terceros → <b>Permitir</b>.<br>' +
+            '2. Dominio autorizado exacto: <code>' + location.hostname + '</code> en Firebase Console → Authentication → Settings → Authorized domains.<br>' +
+            '3. Método Google HABILITADO en Authentication → Sign-in method.<br>' +
+            '4. No uses pestaña de incógnito.';
           help.style.display = 'block';
           restaurarBotonLogin();
           try { sessionStorage.removeItem('loginIntento'); } catch(e) {}
