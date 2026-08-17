@@ -17,6 +17,7 @@ header{background:linear-gradient(135deg,var(--ises-azul),#283593);color:#fff;pa
 header img{height:56px;vertical-align:middle;margin-right:10px;border-radius:8px;background:#fff;padding:4px}
 header h1{margin:6px 0 0;font-size:20px}
 .sub{font-size:13px;opacity:.9}
+.card{background:#fff;padding:18px;border-radius:14px;margin:12px;box-shadow:0 2px 10px rgba(0,0,0,.08)}
 .btn{display:block;width:100%;padding:18px;border:none;border-radius:12px;font-size:18px;font-weight:700;color:#fff;cursor:pointer;margin:10px 0;text-align:center;text-decoration:none;-webkit-tap-highlight-color:transparent}
 .btn:active{transform:scale(.98)}
 .btn-ises{background:linear-gradient(135deg,var(--ises-celeste),#0097a7)}
@@ -50,40 +51,52 @@ input{width:100%;padding:14px;border:1px solid #ccc;border-radius:10px;font-size
 #loginScreen h2{color:var(--ises-azul)}
 #userInfo{text-align:center;padding:8px;font-size:14px;color:#fff;background:rgba(0,0,0,.2);border-radius:8px;margin:8px 12px}
 *:focus{outline:3px solid var(--ises-celeste);outline-offset:2px}
+.spinner{border:4px solid #e0e0e0;border-top:4px solid var(--ises-celeste);border-radius:50%;width:34px;height:34px;animation:girar 1s linear infinite;margin:14px auto;display:none}
+@keyframes girar{to{transform:rotate(360deg)}}
 </style>
 </head>
 <body>
 
-<!-- PANTALLA DE LOGIN -->
+<!-- ==================== PANTALLA DE LOGIN ==================== -->
 <div id="loginScreen">
-  <img src="ISES_Logo.png" alt="Logo ISES - Instituto Superior Espíritu Santo" style="height:90px;margin-bottom:10px;">
+  <img src="ISES_Logo.png" alt="Logo ISES - Instituto Superior Espíritu Santo" style="height:90px;margin-bottom:10px;" onerror="this.style.display='none'">
   <h2>Bastón Inteligente ISES</h2>
   <p style="color:#555;max-width:320px">
     Sistema de asistencia seguro.<br>
     Inicia sesión para identificar quién usa el bastón y quién monitorea.
   </p>
-  <button class="btn btn-ises" onclick="loginGoogle()" style="max-width:320px;margin-top:20px;">
+
+  <div class="spinner" id="spinnerLogin"></div>
+
+  <button class="btn btn-ises" id="btnLogin" onclick="loginGoogle()" style="max-width:320px;margin-top:10px;">
     🔐 Iniciar sesión con Google
   </button>
-  <div id="loginError" style="color:#c62828;margin-top:15px;font-size:14px;max-width:320px;"></div>
-  <p style="font-size:12px;color:#777;margin-top:20px">
-    ⚠️ Si el botón no funciona, asegúrate de abrir esta página por HTTPS<br>
-    (no como archivo de tu computadora).
-  </p>
+
+  <div id="loginError" style="color:#c62828;margin-top:15px;font-size:14px;max-width:340px;font-weight:600;"></div>
+
+  <div id="loginHelp" style="margin-top:16px;font-size:13px;color:#666;max-width:340px;text-align:left;display:none;background:#fffde7;padding:12px;border-radius:10px;border-left:4px solid #fbc02d;">
+    <b>🔧 Solución paso a paso:</b><br>
+    1. Ve a <a href="https://console.firebase.google.com" target="_blank">Firebase Console</a> → tu proyecto.<br>
+    2. <b>Authentication → Settings → Authorized domains</b>.<br>
+    3. Agrega exactamente: <code id="dominioActual" style="background:#eee;padding:2px 6px;border-radius:4px;"></code><br>
+    4. Verifica que el método <b>Google</b> esté <b>Habilitado</b> en Sign-in method.<br>
+    5. Guarda, recarga esta página y vuelve a intentar.
+  </div>
 </div>
 
-<!-- APP PRINCIPAL -->
+<!-- ==================== APP PRINCIPAL ==================== -->
 <div id="appPrincipal" style="display:none;">
 
 <header>
   <div style="display:flex;align-items:center;justify-content:center;gap:10px;">
-    <img src="ISES_Logo.png" alt="Logo ISES">
+    <img src="ISES_Logo.png" alt="Logo ISES" onerror="this.style.display='none'">
     <div style="text-align:left;">
       <div style="font-size:18px;font-weight:700;">Bastón Inteligente ISES</div>
       <div class="sub">Instituto Superior Espíritu Santo - Posadas, Misiones</div>
     </div>
   </div>
   <div id="userInfo">Usuario no identificado</div>
+  <button onclick="cerrarSesion()" style="background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.4);color:#fff;padding:8px 16px;border-radius:8px;cursor:pointer;font-size:13px;margin:6px 12px;">Cerrar sesión</button>
 </header>
 
 <div class="tabs" role="tablist">
@@ -165,7 +178,7 @@ input{width:100%;padding:14px;border:1px solid #ccc;border-radius:10px;font-size
   <div class="card">
     <h2>🔍 Seguimiento Remoto Seguro</h2>
     <p style="font-size:14px;color:#555">
-      Solo los usuarios autenticados con el Device ID correcto pueden monitorear. 
+      Solo los usuarios autenticados con el Device ID correcto pueden monitorear.
       Ingresa el ID que aparece en el Monitor Serial del bastón.
     </p>
     <input type="text" id="inputID" placeholder="Ej: BASTON_A1B2C3D4" aria-label="Device ID del bastón">
@@ -196,11 +209,11 @@ input{width:100%;padding:14px;border:1px solid #ccc;border-radius:10px;font-size
 
 </div>
 
-</div>
+</div><!-- /appPrincipal -->
 
 <script>
 // ============================================================
-// CONFIGURACIÓN FIREBASE - REEMPLAZA CON TUS CREDENCIALES
+// CONFIGURACIÓN FIREBASE - REEMPLAZA CON TUS CREDENCIALES REALES
 // ============================================================
 const firebaseConfig = {
   apiKey: "AIzaSyCXRoT0rw9DZq227T6qdiALndkK1Hxk9n0",
@@ -211,34 +224,12 @@ const firebaseConfig = {
   messagingSenderId: "901885533037",
   appId: "1:901885533037:web:dfd9fbab1649bf10815864"
 };
-firebase.initializeApp(firebaseConfig);
-const auth = firebase.auth();
-const database = firebase.database();
-const provider = new firebase.auth.GoogleAuthProvider();
-
-// ============================================================
-// VERIFICACIÓN DE PROTOCOLO SEGURO
-// ============================================================
-if (!window.isSecureContext) {
-  document.body.innerHTML = `
-    <div style="padding:30px;text-align:center;font-family:Arial;">
-      <h2 style="color:#c62828;">⚠️ Conexión No Segura</h2>
-      <p style="font-size:16px;color:#444;max-width:500px;margin:20px auto;">
-        Estás abriendo esta página como archivo local (<code>file://</code>).<br><br>
-        <b>Firebase Authentication requiere HTTPS.</b><br><br>
-        Debes acceder por la URL de GitHub Pages:<br>
-        <code style="background:#f5f5f5;padding:8px;border-radius:4px;">
-          https://TUUSUARIO.github.io/TUREPO/
-        </code>
-      </p>
-    </div>
-  `;
-  throw new Error("Protocolo no seguro");
-}
 
 // ============================================================
 // VARIABLES GLOBALES
 // ============================================================
+let auth = null;
+let database = null;
 let currentUser = null;
 let deviceID = null;
 let bleDevice = null;
@@ -246,79 +237,206 @@ let bleChar = null;
 let gpsActivo = false;
 let ultimaPos = null;
 let ultimoObstaculo = null;
+const LOGIN_TIMEOUT_MS = 12000; // Tiempo máximo de espera del login
 
 // ============================================================
-// 1. AUTENTICACIÓN CON GOOGLE (REDIRECT - compatible móvil y PC)
+// 0. VERIFICACIONES PREVIAS (errores claros en español)
+// ============================================================
+document.getElementById('dominioActual').textContent = location.hostname;
+
+function mostrarErrorFatal(titulo, detalle) {
+  document.getElementById('loginScreen').innerHTML =
+    '<div style="padding:20px;text-align:center;max-width:420px;margin:0 auto;">' +
+    '<h2 style="color:#c62828;">⚠️ ' + titulo + '</h2>' +
+    '<p style="font-size:15px;color:#444;text-align:left;">' + detalle + '</p></div>';
+}
+
+// 0.1 Verificar HTTPS
+if (!window.isSecureContext) {
+  mostrarErrorFatal('Conexión No Segura',
+    'Estás abriendo esta página como archivo local (<code>file://</code>) o por HTTP.<br><br>' +
+    '<b>Firebase y Bluetooth solo funcionan por HTTPS.</b><br><br>' +
+    'Abre la página con la URL de GitHub Pages:<br>' +
+    '<code style="background:#f5f5f5;padding:8px;border-radius:4px;">https://TUUSUARIO.github.io/TUREPO/</code>');
+  throw new Error('Protocolo no seguro');
+}
+
+// 0.2 Verificar que las credenciales de Firebase fueron reemplazadas
+if (firebaseConfig.apiKey.indexOf('TU_') === 0 || firebaseConfig.projectId === 'TU_PROYECTO') {
+  mostrarErrorFatal('Firebase sin configurar',
+    'El archivo <code>index.html</code> todavía tiene las credenciales de ejemplo.<br><br>' +
+    '<b>Para corregirlo:</b><br>' +
+    '1. Entra a <a href="https://console.firebase.google.com" target="_blank">Firebase Console</a> → tu proyecto.<br>' +
+    '2. Engrane ⚙️ → Configuración del proyecto → General → Tus apps (Web).<br>' +
+    '3. Copia el objeto <code>firebaseConfig</code> y pégalo en este archivo reemplazando los textos <code>TU_API_KEY_AQUI</code>, <code>TU_PROYECTO</code>, etc.<br>' +
+    '4. Sube el archivo corregido a GitHub.');
+  throw new Error('Firebase no configurado');
+}
+
+// 0.3 Inicializar Firebase con captura de error
+try {
+  firebase.initializeApp(firebaseConfig);
+  auth = firebase.auth();
+  database = firebase.database();
+} catch (e) {
+  mostrarErrorFatal('Error al iniciar Firebase',
+    'No se pudo inicializar Firebase. Revisa que las credenciales sean correctas.<br><br>Detalle: ' + e.message);
+  throw e;
+}
+
+const provider = new firebase.auth.GoogleAuthProvider();
+provider.setCustomParameters({ prompt: 'select_account' });
+
+// ============================================================
+// 1. AUTENTICACIÓN CON GOOGLE (REDIRECT + TIMEOUT)
 // ============================================================
 function loginGoogle() {
   const errDiv = document.getElementById('loginError');
-  errDiv.textContent = 'Conectando con Google...';
-  
-  // Usar REDIRECT en lugar de POPUP (funciona en móvil y PC)
-  auth.signInWithRedirect(provider);
+  const btn = document.getElementById('btnLogin');
+
+  errDiv.textContent = '';
+  btn.disabled = true;
+  btn.textContent = '⏳ Conectando con Google...';
+  document.getElementById('spinnerLogin').style.display = 'block';
+
+  // Marcar que iniciamos un intento de login (para detectar el retorno)
+  try { sessionStorage.setItem('loginIntento', Date.now().toString()); } catch(e) {}
+
+  auth.signInWithRedirect(provider).catch(function(err) {
+    mostrarErrorLogin(err);
+    restaurarBotonLogin();
+  });
 }
 
-// Capturar resultado cuando vuelve del redirect
+function restaurarBotonLogin() {
+  const btn = document.getElementById('btnLogin');
+  if (btn) {
+    btn.disabled = false;
+    btn.textContent = '🔐 Iniciar sesión con Google';
+  }
+  document.getElementById('spinnerLogin').style.display = 'none';
+}
+
+function mostrarErrorLogin(error) {
+  const errDiv = document.getElementById('loginError');
+  const help = document.getElementById('loginHelp');
+  let mensaje = 'Error al iniciar sesión: ' + (error.message || error);
+
+  if (error.code === 'auth/popup-closed-by-user') {
+    mensaje = 'La ventana de inicio de sesión se cerró antes de terminar. Intenta de nuevo y no cierres la ventana.';
+  } else if (error.code === 'auth/cancelled-popup-request') {
+    mensaje = 'Se canceló la solicitud de inicio de sesión. Intenta de nuevo.';
+  } else if (error.code === 'auth/operation-not-supported-in-this-environment') {
+    mensaje = 'Esta página debe abrirse por HTTPS (no como archivo local). Usa la URL de GitHub Pages.';
+  } else if (error.code === 'auth/unauthorized-domain') {
+    mensaje = 'Dominio no autorizado en Firebase (' + location.hostname + '). Sigue la guía de abajo.';
+    help.style.display = 'block';
+  } else if (error.code === 'auth/network-request-failed') {
+    mensaje = 'Sin conexión a internet. Revisa tus datos móviles o WiFi.';
+  } else if (error.code === 'auth/timeout') {
+    mensaje = 'La conexión con Google tardó demasiado. Revisa tu internet e intenta de nuevo.';
+  } else if (error.code === 'auth/account-exists-with-different-credential') {
+    mensaje = 'Ya existe una cuenta con este correo usando otro método de inicio de sesión.';
+  }
+
+  errDiv.textContent = mensaje;
+}
+
+// Capturar resultado al volver del redirect de Google
 auth.getRedirectResult()
-  .then((result) => {
-    if (result.user) {
-      console.log("Login redirect OK:", result.user.displayName);
+  .then(function(result) {
+    if (result && result.user) {
+      // Login correcto: limpiar marca de intento
+      try { sessionStorage.removeItem('loginIntento'); } catch(e) {}
+      console.log('Login correcto:', result.user.displayName);
+    } else {
+      // Volvimos de Google sin usuario: podría ser cancelación
+      verificarIntentoFallido();
     }
   })
-  .catch((error) => {
-    console.error("Error redirect:", error);
-    const errDiv = document.getElementById('loginError');
-    let mensaje = "Error al iniciar sesión.";
-    
-    if (error.code === 'auth/popup-closed-by-user') {
-      mensaje = "La ventana de inicio de sesión se cerró antes de completar el proceso. Intenta de nuevo.";
-    } else if (error.code === 'auth/cancelled-popup-request') {
-      mensaje = "Se canceló la solicitud de inicio de sesión.";
-    } else if (error.code === 'auth/operation-not-supported-in-this-environment') {
-      mensaje = "Esta página debe abrirse por HTTPS (no como archivo local). Usa la URL de GitHub Pages.";
-    } else if (error.code === 'auth/unauthorized-domain') {
-      mensaje = "Este dominio no está autorizado en Firebase. Ve a Firebase Console → Authentication → Settings → Authorized domains y agrega: " + location.hostname;
-    } else {
-      mensaje = "Error: " + error.message;
-    }
-    
-    errDiv.textContent = mensaje;
+  .catch(function(error) {
+    mostrarErrorLogin(error);
+    restaurarBotonLogin();
+    try { sessionStorage.removeItem('loginIntento'); } catch(e) {}
   });
 
+// TIMEOUT: si se inició un intento de login y tras 12 segundos no hay usuario, avisar
+function verificarIntentoFallido() {
+  let marca = null;
+  try { marca = sessionStorage.getItem('loginIntento'); } catch(e) {}
+
+  if (marca) {
+    setTimeout(function() {
+      auth.onAuthStateChanged(function(user) {
+        if (!user) {
+          const errDiv = document.getElementById('loginError');
+          const help = document.getElementById('loginHelp');
+          errDiv.textContent = 'No se completó el inicio de sesión con Google. Posible causa: dominio no autorizado o redirección bloqueada.';
+          help.style.display = 'block';
+          restaurarBotonLogin();
+          try { sessionStorage.removeItem('loginIntento'); } catch(e) {}
+        }
+      });
+    }, LOGIN_TIMEOUT_MS);
+  }
+}
+
+// Timeout de seguridad: si al cargar la página el usuario presionó el botón
+// pero Google no respondió, reactivar el botón después del tiempo límite.
+setTimeout(function() {
+  const btn = document.getElementById('btnLogin');
+  if (btn && btn.disabled && btn.textContent.indexOf('Conectando') >= 0) {
+    restaurarBotonLogin();
+    document.getElementById('loginError').textContent =
+      'La conexión con Google tardó demasiado (timeout). Verifica tu internet y los dominios autorizados en Firebase.';
+    document.getElementById('loginHelp').style.display = 'block';
+  }
+}, LOGIN_TIMEOUT_MS);
+
 // Observador de estado de autenticación
-auth.onAuthStateChanged((user) => {
+auth.onAuthStateChanged(function(user) {
   if (user) {
     currentUser = user;
-    console.log("Usuario activo:", user.displayName);
     entrarApp();
   } else {
     document.getElementById('loginScreen').style.display = 'flex';
     document.getElementById('appPrincipal').style.display = 'none';
+    restaurarBotonLogin();
   }
 });
 
 function entrarApp() {
   document.getElementById('loginScreen').style.display = 'none';
   document.getElementById('appPrincipal').style.display = 'block';
-  document.getElementById('userInfo').textContent = "👤 " + currentUser.displayName + " | " + currentUser.email;
+  document.getElementById('userInfo').textContent = '👤 ' + currentUser.displayName + ' | ' + currentUser.email;
   document.getElementById('userName').textContent = currentUser.displayName;
-  hablar("Bienvenido a Bastón Inteligente ISES. Modo conectar al celular activo.");
+  hablar('Bienvenido a Bastón Inteligente ISES. Modo conectar al celular activo.');
+}
+
+function cerrarSesion() {
+  if (confirm('¿Cerrar sesión?')) {
+    if (bleDevice && bleDevice.gatt.connected) bleDevice.gatt.disconnect();
+    auth.signOut().then(function() { location.reload(); });
+  }
 }
 
 // ============================================================
 // 2. NAVEGACIÓN
 // ============================================================
 function mostrarTab(id, btn) {
-  document.querySelectorAll('.seccion').forEach(s => s.classList.remove('activa'));
-  document.querySelectorAll('.tab').forEach(t => {t.classList.remove('activa');t.setAttribute('aria-selected','false');});
+  document.querySelectorAll('.seccion').forEach(function(s){ s.classList.remove('activa'); });
+  document.querySelectorAll('.tab').forEach(function(t){
+    t.classList.remove('activa');
+    t.setAttribute('aria-selected','false');
+  });
   document.getElementById(id).classList.add('activa');
   btn.classList.add('activa');
   btn.setAttribute('aria-selected','true');
-  hablar(id==='gateway' ? "Modo conectar al celular" : "Modo seguimiento remoto");
+  hablar(id === 'gateway' ? 'Modo conectar al celular' : 'Modo seguimiento remoto');
 }
 
 // ============================================================
-// 3. BLUETOOTH BLE
+// 3. BLUETOOTH BLE (Web Bluetooth)
 // ============================================================
 async function conectarBLE() {
   const btn = document.getElementById('btnBLE');
@@ -326,8 +444,8 @@ async function conectarBLE() {
 
   if (!navigator.bluetooth) {
     status.className = 'status error';
-    status.innerHTML = '❌ Web Bluetooth no disponible. Usa Chrome en Android.';
-    hablar("Error. Navegador no compatible con Bluetooth.");
+    status.innerHTML = '❌ Web Bluetooth no disponible. Usa Chrome en Android. En iPhone instala la app Bluefy.';
+    hablar('Error. Navegador no compatible con Bluetooth.');
     return;
   }
 
@@ -347,27 +465,45 @@ async function conectarBLE() {
     await bleChar.startNotifications();
     bleChar.addEventListener('characteristicvaluechanged', procesarDatosBLE);
 
+    // Detectar desconexión física del bastón
+    bleDevice.addEventListener('gattserverdisconnected', function() {
+      status.className = 'status error';
+      status.innerHTML = '❌ El bastón se desconectó (apagado o fuera de alcance).';
+      hablar('El bastón se desconectó.');
+      restaurarConexionBLE();
+    });
+
     status.className = 'status ok';
     status.innerHTML = '✅ Bastón conectado por Bluetooth';
     btn.style.display = 'none';
     document.getElementById('btnDesconectar').style.display = 'block';
-    hablar("Bastón conectado correctamente.");
+    hablar('Bastón conectado correctamente.');
 
   } catch (err) {
-    btn.disabled = false;
-    btn.textContent = '🔗 Conectar Bastón (Bluetooth)';
+    restaurarConexionBLE();
     status.className = 'status error';
-    status.innerHTML = '❌ ' + err.message;
-    hablar("Error al conectar. Intenta de nuevo.");
+    if (err.name === 'NotFoundError') {
+      status.innerHTML = '❌ No se encontró el bastón. Verifica que esté encendido y cerca, e intenta de nuevo.';
+    } else if (err.name === 'SecurityError') {
+      status.innerHTML = '❌ El navegador bloqueó Bluetooth. La página debe ser HTTPS.';
+    } else {
+      status.innerHTML = '❌ ' + err.message;
+    }
+    hablar('Error al conectar. Intenta de nuevo.');
   }
+}
+
+function restaurarConexionBLE() {
+  const btn = document.getElementById('btnBLE');
+  btn.disabled = false;
+  btn.textContent = '🔗 Conectar Bastón (Bluetooth)';
+  btn.style.display = 'block';
+  document.getElementById('btnDesconectar').style.display = 'none';
 }
 
 function desconectarBLE() {
   if (bleDevice && bleDevice.gatt.connected) bleDevice.gatt.disconnect();
-  document.getElementById('btnBLE').style.display = 'block';
-  document.getElementById('btnBLE').disabled = false;
-  document.getElementById('btnBLE').textContent = '🔗 Conectar Bastón (Bluetooth)';
-  document.getElementById('btnDesconectar').style.display = 'none';
+  restaurarConexionBLE();
   document.getElementById('idStatus').className = 'status info';
   document.getElementById('idStatus').innerHTML = 'Desconectado';
   deviceID = null;
@@ -377,7 +513,7 @@ function procesarDatosBLE(event) {
   const value = new TextDecoder().decode(event.target.value);
   try {
     const d = JSON.parse(value);
-    
+
     if (d.id && !deviceID) {
       deviceID = d.id;
       document.getElementById('deviceID').textContent = deviceID;
@@ -389,32 +525,32 @@ function procesarDatosBLE(event) {
     document.getElementById('g_dr').textContent = d.dr + ' mm';
     document.getElementById('g_ang').textContent = d.ang + '°';
     document.getElementById('g_mod').textContent = d.mod;
-    document.getElementById('batBaston').textContent = (d.bat || '--') + '%';
-    
+    document.getElementById('batBaston').textContent = (d.bat !== undefined ? d.bat : '--') + '%';
+
     const critico = (d.df < 300 || d.dr < 300);
     document.getElementById('g_alerta').style.display = critico ? 'block' : 'none';
-    
+
     if (critico && !document.getElementById('g_alerta').dataset.spoken) {
-      hablar("Atención. Obstáculo muy cercano.");
-      document.getElementById('g_alerta').dataset.spoken = "1";
-      if (navigator.vibrate) navigator.vibrate([300,100,300]);
+      hablar('Atención. Obstáculo muy cercano.');
+      document.getElementById('g_alerta').dataset.spoken = '1';
+      if (navigator.vibrate) navigator.vibrate([300, 100, 300]);
     }
     if (!critico) delete document.getElementById('g_alerta').dataset.spoken;
 
     const btnObs = document.getElementById('btnShareObs');
     if (d.df < 500 || d.dr < 500) {
       btnObs.disabled = false;
-      ultimoObstaculo = {df: d.df, dr: d.dr, ang: d.ang, mod: d.mod};
+      ultimoObstaculo = { df: d.df, dr: d.dr, ang: d.ang, mod: d.mod };
     } else {
       btnObs.disabled = true;
     }
 
     if (gpsActivo && ultimaPos) subirAFirebase(d);
-  } catch (e) { console.error(e); }
+  } catch (e) { console.error('JSON inválido del bastón:', e); }
 }
 
 // ============================================================
-// 4. GPS
+// 4. GPS DEL CELULAR
 // ============================================================
 function activarGPS() {
   const btn = document.getElementById('btnGPS');
@@ -423,15 +559,15 @@ function activarGPS() {
   if (!navigator.geolocation) {
     status.className = 'status error';
     status.innerHTML = '❌ Tu navegador no soporta GPS.';
-    hablar("Error. G P S no disponible.");
+    hablar('Error. G P S no disponible.');
     return;
   }
 
   btn.disabled = true;
-  btn.textContent = 'Localizando...';
+  btn.textContent = '⏳ Localizando...';
 
   navigator.geolocation.getCurrentPosition(
-    (pos) => {
+    function(pos) {
       gpsActivo = true;
       ultimaPos = { lat: pos.coords.latitude, lng: pos.coords.longitude, prec: pos.coords.accuracy };
       document.getElementById('lat').textContent = pos.coords.latitude.toFixed(6);
@@ -439,22 +575,27 @@ function activarGPS() {
       document.getElementById('prec').textContent = pos.coords.accuracy.toFixed(1) + ' m';
       status.className = 'status ok';
       status.innerHTML = '✅ GPS activo y preciso';
+      btn.disabled = false;
       btn.textContent = '✅ GPS Activo';
-      hablar("G P S activado correctamente.");
+      hablar('G P S activado correctamente.');
 
-      navigator.geolocation.watchPosition((p) => {
+      navigator.geolocation.watchPosition(function(p) {
         ultimaPos = { lat: p.coords.latitude, lng: p.coords.longitude, prec: p.coords.accuracy };
         document.getElementById('lat').textContent = p.coords.latitude.toFixed(6);
         document.getElementById('lng').textContent = p.coords.longitude.toFixed(6);
       }, null, { enableHighAccuracy: true });
     },
-    (err) => {
+    function(err) {
       btn.disabled = false;
       btn.textContent = '📍 Reintentar Activar GPS';
       status.className = 'status error';
       if (err.code === 1) {
-        status.innerHTML = '❌ Permiso denegado.<br><small>Toca el 🔒 arriba → Ubicación → Permitir. Recarga.</small>';
-        hablar("Permiso de ubicación denegado.");
+        status.innerHTML = '❌ Permiso de GPS denegado.<br><small>Toca el 🔒 arriba en Chrome → Permisos del sitio → Ubicación → Permitir. Luego recarga la página.</small>';
+        hablar('Permiso de ubicación denegado.');
+      } else if (err.code === 2) {
+        status.innerHTML = '❌ GPS sin señal. Activa la ubicación del celular y sal a un lugar abierto.';
+      } else if (err.code === 3) {
+        status.innerHTML = '⏱️ El GPS tardó demasiado (timeout). Reintenta en un lugar con cielo despejado.';
       } else {
         status.innerHTML = '❌ ' + err.message;
       }
@@ -472,70 +613,84 @@ function subirAFirebase(datos) {
     timestamp: Date.now()
   };
   database.ref('devices/' + deviceID + '/data').set(data)
-    .then(() => { document.getElementById('lastUpload').textContent = new Date().toLocaleTimeString(); })
-    .catch(err => console.error(err));
+    .then(function() {
+      document.getElementById('lastUpload').textContent = new Date().toLocaleTimeString();
+    })
+    .catch(function(err) {
+      document.getElementById('cloudStatus').className = 'status error';
+      document.getElementById('cloudStatus').innerHTML = '❌ Error al subir a la nube. Revisa tu conexión.';
+      console.error('Firebase:', err);
+    });
 }
 
 // ============================================================
-// 5. LUGARES DESTACADOS
+// 5. LUGARES DESTACADOS (OpenStreetMap Overpass API)
 // ============================================================
 function buscarLugares(tipo) {
   if (!ultimaPos) {
-    hablar("Primero activa el G P S.");
-    alert("Primero activa el GPS para buscar lugares cercanos.");
+    hablar('Primero activa el G P S.');
+    alert('Primero activa el GPS para buscar lugares cercanos.');
     return;
   }
-  
-  const cont = document.getElementById('lugaresLista');
-  cont.innerHTML = '<p style="color:#666;">Buscando ' + tipo + ' cercanos...</p>';
-  hablar("Buscando " + tipo.replace('_',' ') + " cercanos.");
 
-  const query = `[out:json][timeout:10];(node["amenity"="${tipo}"](around:1500,${ultimaPos.lat},${ultimaPos.lng});way["amenity"="${tipo}"](around:1500,${ultimaPos.lat},${ultimaPos.lng}););out center 5;`;
-  
-  fetch('https://overpass-api.de/api/interpreter', {method:'POST',body:query})
-  .then(r => r.json())
-  .then(data => {
-    cont.innerHTML = '';
-    if (!data.elements || data.elements.length === 0) {
-      cont.innerHTML = '<p style="color:#666;">No se encontraron resultados cercanos.</p>';
-      return;
-    }
-    data.elements.slice(0,5).forEach(el => {
-      const lat = el.lat || el.center.lat;
-      const lon = el.lon || el.center.lon;
-      const name = el.tags.name || el.tags.amenity || 'Lugar destacado';
-      const dist = calcDist(ultimaPos.lat, ultimaPos.lng, lat, lon).toFixed(0);
-      const div = document.createElement('div');
-      div.className = 'lugar-card';
-      div.innerHTML = `<h4>📍 ${name}</h4><p>${dist} metros • <a href="https://maps.google.com/?q=${lat},${lon}" target="_blank">Ver en mapa</a></p>`;
-      cont.appendChild(div);
+  const cont = document.getElementById('lugaresLista');
+  cont.innerHTML = '<p style="color:#666;">Buscando lugares cercanos...</p>';
+  hablar('Buscando lugares cercanos.');
+
+  const query = '[out:json][timeout:10];(node["amenity"="' + tipo + '"](around:1500,' + ultimaPos.lat + ',' + ultimaPos.lng + ');way["amenity"="' + tipo + '"](around:1500,' + ultimaPos.lat + ',' + ultimaPos.lng + '););out center 5;';
+
+  fetch('https://overpass-api.de/api/interpreter', { method: 'POST', body: query })
+    .then(function(r) {
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return r.json();
+    })
+    .then(function(data) {
+      cont.innerHTML = '';
+      if (!data.elements || data.elements.length === 0) {
+        cont.innerHTML = '<p style="color:#666;">No se encontraron resultados cercanos (1,5 km).</p>';
+        return;
+      }
+      data.elements.slice(0, 5).forEach(function(el) {
+        const lat = el.lat || el.center.lat;
+        const lon = el.lon || el.center.lon;
+        const name = (el.tags && el.tags.name) ? el.tags.name : 'Lugar destacado';
+        const dist = calcDist(ultimaPos.lat, ultimaPos.lng, lat, lon).toFixed(0);
+        const div = document.createElement('div');
+        div.className = 'lugar-card';
+        div.innerHTML = '<h4>📍 ' + name + '</h4><p>' + dist + ' metros • <a href="https://maps.google.com/?q=' + lat + ',' + lon + '" target="_blank">Ver en mapa</a></p>';
+        cont.appendChild(div);
+      });
+      hablar('Se encontraron ' + Math.min(data.elements.length, 5) + ' lugares cercanos.');
+    })
+    .catch(function(e) {
+      cont.innerHTML = '<p style="color:#c62828;">❌ No se pudo buscar lugares. Revisa tu conexión a internet e intenta de nuevo.</p>';
+      console.error('Overpass:', e);
     });
-    hablar("Se encontraron " + Math.min(data.elements.length,5) + " lugares cercanos.");
-  })
-  .catch(() => { cont.innerHTML = '<p style="color:#666;">Error de conexión al buscar lugares.</p>'; });
 }
 
-function calcDist(lat1,lon1,lat2,lon2){
-  const R=6371e3; const toRad=a=>a*Math.PI/180;
-  const dLat=toRad(lat2-lat1), dLon=toRad(lon2-lon1);
-  const a=Math.sin(dLat/2)**2+Math.cos(toRad(lat1))*Math.cos(toRad(lat2))*Math.sin(dLon/2)**2;
-  return R*2*Math.atan2(Math.sqrt(a),Math.sqrt(1-a));
+function calcDist(lat1, lon1, lat2, lon2) {
+  const R = 6371e3;
+  const toRad = function(a){ return a * Math.PI / 180; };
+  const dLat = toRad(lat2 - lat1), dLon = toRad(lon2 - lon1);
+  const a = Math.sin(dLat/2) * Math.sin(dLat/2) + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon/2) * Math.sin(dLon/2);
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 
 // ============================================================
 // 6. COMPARTIR
 // ============================================================
 function compartirWhatsApp() {
-  if (!ultimaPos) { alert("Activa el GPS primero."); return; }
-  const msg = `🦯 *Bastón Inteligente ISES*\n📍 Ubicación: https://maps.google.com/?q=${ultimaPos.lat},${ultimaPos.lng}\n🕐 ${new Date().toLocaleString()}\n👤 ${currentUser ? currentUser.displayName : 'Usuario'}`;
+  if (!ultimaPos) { alert('Activa el GPS primero.'); return; }
+  const msg = '🦯 *Bastón Inteligente ISES*\n📍 Ubicación: https://maps.google.com/?q=' + ultimaPos.lat + ',' + ultimaPos.lng + '\n🕐 ' + new Date().toLocaleString() + '\n👤 ' + (currentUser ? currentUser.displayName : 'Usuario');
   window.open('https://wa.me/?text=' + encodeURIComponent(msg), '_blank');
 }
 
 function compartirObstaculo() {
   if (!ultimaPos || !ultimoObstaculo) return;
-  const msg = `🦯 *ALERTA BASTÓN ISES*\n⚠️ Obstáculo detectado a ${ultimoObstaculo.df}mm (frente) y ${ultimoObstaculo.dr}mm (lateral).\n📍 https://maps.google.com/?q=${ultimaPos.lat},${ultimaPos.lng}\n🕐 ${new Date().toLocaleString()}`;
+  const msg = '🦯 *ALERTA BASTÓN ISES*\n⚠️ Obstáculo detectado a ' + ultimoObstaculo.df + ' mm (frente) y ' + ultimoObstaculo.dr + ' mm (lateral).\n📍 https://maps.google.com/?q=' + ultimaPos.lat + ',' + ultimaPos.lng + '\n🕐 ' + new Date().toLocaleString();
   if (navigator.share) {
-    navigator.share({ title: 'Alerta Bastón ISES', text: msg });
+    navigator.share({ title: 'Alerta Bastón ISES', text: msg })
+      .catch(function(){ /* usuario canceló, no es error */ });
   } else {
     window.open('https://wa.me/?text=' + encodeURIComponent(msg), '_blank');
   }
@@ -548,17 +703,28 @@ let remoteListener = null;
 function iniciarVistaRemota() {
   const id = document.getElementById('inputID').value.trim().toUpperCase();
   const status = document.getElementById('remoteStatus');
-  if (!id || !id.startsWith('BASTON_')) {
+
+  if (!id || id.indexOf('BASTON_') !== 0) {
     status.className = 'status error';
-    status.innerHTML = '❌ ID inválido. Ejemplo: BASTON_A1B2C3D4';
+    status.innerHTML = '❌ ID inválido. Debe empezar con BASTON_ (ej: BASTON_A1B2C3D4).';
     return;
   }
   if (remoteListener) remoteListener.off();
   status.className = 'status info';
   status.innerHTML = '⏳ Conectando a ' + id + '...';
-  
+
+  // Timeout de 10 segundos por si Firebase no responde
+  let respondio = false;
+  setTimeout(function() {
+    if (!respondio) {
+      status.className = 'status error';
+      status.innerHTML = '❌ Tiempo de espera agotado. Revisa tu conexión a internet y que el Device ID sea correcto.';
+    }
+  }, 10000);
+
   remoteListener = database.ref('devices/' + id + '/data');
-  remoteListener.on('value', (snapshot) => {
+  remoteListener.on('value', function(snapshot) {
+    respondio = true;
     const data = snapshot.val();
     if (!data) {
       status.className = 'status warn';
@@ -569,34 +735,39 @@ function iniciarVistaRemota() {
     status.innerHTML = '✅ Conectado a ' + id;
     document.getElementById('remoteData').style.display = 'block';
     document.getElementById('remoteSensors').style.display = 'block';
-    
+
     document.getElementById('r_lat').textContent = data.lat.toFixed(6);
     document.getElementById('r_lng').textContent = data.lng.toFixed(6);
     document.getElementById('r_time').textContent = new Date(data.timestamp).toLocaleString();
-    document.getElementById('r_bat').textContent = (data.bat || '--') + '%';
+    document.getElementById('r_bat').textContent = (data.bat !== undefined ? data.bat : '--') + '%';
     document.getElementById('r_df').textContent = data.df + ' mm';
     document.getElementById('r_dr').textContent = data.dr + ' mm';
     document.getElementById('r_ang').textContent = data.ang + '°';
     document.getElementById('r_mod').textContent = data.mod;
-    
+
     const peligro = (data.df < 300 || data.dr < 300);
     document.getElementById('r_alerta').style.display = peligro ? 'block' : 'none';
-    
-    const mapUrl = `https://maps.google.com/maps?q=${data.lat},${data.lng}&z=16&output=embed`;
-    document.getElementById('r_iframe').src = mapUrl;
-    
-    ultimaPos = {lat: data.lat, lng: data.lng};
+
+    document.getElementById('r_iframe').src =
+      'https://maps.google.com/maps?q=' + data.lat + ',' + data.lng + '&z=16&output=embed';
+
+    ultimaPos = { lat: data.lat, lng: data.lng };
+  }, function(err) {
+    respondio = true;
+    status.className = 'status error';
+    status.innerHTML = '❌ Acceso denegado. Inicia sesión con Google primero (la base de datos solo admite usuarios autenticados).';
+    console.error('Firebase read:', err);
   });
 }
 
 function compartirRemoto() {
   if (!ultimaPos) return;
-  const msg = `🦯 Bastón Inteligente ISES - Seguimiento\n📍 https://maps.google.com/?q=${ultimaPos.lat},${ultimaPos.lng}`;
+  const msg = '🦯 Bastón Inteligente ISES - Seguimiento\n📍 https://maps.google.com/?q=' + ultimaPos.lat + ',' + ultimaPos.lng;
   window.open('https://wa.me/?text=' + encodeURIComponent(msg), '_blank');
 }
 
 // ============================================================
-// 8. UTILIDADES
+// 8. UTILIDADES DE ACCESIBILIDAD
 // ============================================================
 function hablar(texto) {
   if ('speechSynthesis' in window) {
