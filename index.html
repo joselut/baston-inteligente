@@ -61,7 +61,7 @@ input{width:100%;padding:14px;border:1px solid #ccc;border-radius:10px;font-size
 <div id="loginScreen">
   <img src="ISES_Logo.png" alt="Logo ISES - Instituto Superior Espíritu Santo" style="height:90px;margin-bottom:10px;" onerror="this.style.display='none'">
   <h2>Bastón Inteligente ISES</h2>
-  <div style="font-size:11px;color:#999;margin-top:-6px;">v3 · login mejorado</div>
+  <div style="font-size:11px;color:#999;margin-top:-6px;">v5 · sensores fijos + semáforos</div>
   <p style="color:#555;max-width:320px">
     Sistema de asistencia seguro.<br>
     Inicia sesión para identificar quién usa el bastón y quién monitorea.
@@ -119,6 +119,9 @@ input{width:100%;padding:14px;border:1px solid #ccc;border-radius:10px;font-size
     <button class="btn btn-sec" id="btnDesconectar" onclick="desconectarBLE()" style="display:none;">
       Desconectar Bastón
     </button>
+    <button class="btn btn-sec" id="btnEncontrar" onclick="encontrarBaston()" style="display:none;" aria-label="Hacer sonar el buzzer del bastón para encontrarlo">
+      🔔 Encontrar Bastón
+    </button>
   </div>
 
   <div class="card">
@@ -145,10 +148,21 @@ input{width:100%;padding:14px;border:1px solid #ccc;border-radius:10px;font-size
   <div class="card">
     <h2>⚠️ Sensores en Vivo</h2>
     <div class="dato"><span>Obstáculo Frente:</span><strong id="g_df">-- mm</strong></div>
-    <div class="dato"><span>Obstáculo Lado:</span><strong id="g_dr">-- mm</strong></div>
-    <div class="dato"><span>Ángulo Barrido:</span><strong id="g_ang">--°</strong></div>
+    <div class="dato"><span>Obstáculo Bajo/Cordón:</span><strong id="g_dr">-- mm</strong></div>
     <div class="dato"><span>Modo Vibración:</span><strong id="g_mod">--</strong></div>
     <div id="g_alerta" class="alerta" role="alert" aria-live="assertive">⚠️ OBSTÁCULO MUY CERCANO</div>
+  </div>
+
+  <div class="card">
+    <h2>🚦 Semáforos Cercanos</h2>
+    <div id="semaforoStatus" class="status info">Activa el GPS y busca semáforos para cruzar con seguridad</div>
+    <div id="semaforosLista" style="margin-top:8px;"></div>
+    <button class="btn btn-ises" id="btnSemaforos" onclick="buscarSemaforos()" aria-label="Buscar semáforos cercanos">
+      🚦 Buscar Semáforos Cercanos
+    </button>
+    <div class="instruccion">
+      <b>Cruce asistido:</b> la app te avisa por voz cuando te acercas a un semáforo (60 m) y cuando llegas a él (20 m). Datos de OpenStreetMap.
+    </div>
   </div>
 
   <div class="card">
@@ -200,9 +214,8 @@ input{width:100%;padding:14px;border:1px solid #ccc;border-radius:10px;font-size
 
   <div class="card" id="remoteSensors" style="display:none;">
     <h2>⚠️ Estado de Sensores</h2>
-    <div class="dato"><span>Fijo:</span><strong id="r_df">-- mm</strong></div>
-    <div class="dato"><span>Rotativo:</span><strong id="r_dr">-- mm</strong></div>
-    <div class="dato"><span>Ángulo:</span><strong id="r_ang">--°</strong></div>
+    <div class="dato"><span>Sensor Frente:</span><strong id="r_df">-- mm</strong></div>
+    <div class="dato"><span>Sensor Bajo/Cordón:</span><strong id="r_dr">-- mm</strong></div>
     <div class="dato"><span>Modo:</span><strong id="r_mod">--</strong></div>
     <div id="r_alerta" class="alerta" role="alert">⚠️ OBSTÁCULO DETECTADO CERCA DEL USUARIO</div>
     <button class="btn btn-wa" onclick="compartirRemoto()">📤 Compartir esta Ubicación</button>
@@ -214,7 +227,7 @@ input{width:100%;padding:14px;border:1px solid #ccc;border-radius:10px;font-size
 
 <script>
 // ============================================================
-// CONFIGURACIÓN FIREBASE 
+// CONFIGURACIÓN FIREBASE
 // ============================================================
 const firebaseConfig = {
   apiKey: "AIzaSyCXRoT0rw9DZq227T6qdiALndkK1Hxk9n0",
@@ -235,6 +248,7 @@ let currentUser = null;
 let deviceID = null;
 let bleDevice = null;
 let bleChar = null;
+let bleCharRX = null;
 let gpsActivo = false;
 let ultimaPos = null;
 let ultimoObstaculo = null;
@@ -533,6 +547,7 @@ async function conectarBLE() {
     status.innerHTML = '✅ Bastón conectado por Bluetooth';
     btn.style.display = 'none';
     document.getElementById('btnDesconectar').style.display = 'block';
+    document.getElementById('btnEncontrar').style.display = 'block';
     hablar('Bastón conectado correctamente.');
 
   } catch (err) {
@@ -555,6 +570,35 @@ function restaurarConexionBLE() {
   btn.textContent = '🔗 Conectar Bastón (Bluetooth)';
   btn.style.display = 'block';
   document.getElementById('btnDesconectar').style.display = 'none';
+  document.getElementById('btnEncontrar').style.display = 'none';
+  bleCharRX = null;
+}
+
+// ===== ENCONTRAR BASTÓN: envía comando FIND al ESP32 (suena el buzzer 10s) =====
+async function encontrarBaston() {
+  const btn = document.getElementById('btnEncontrar');
+  if (!bleCharRX || !bleDevice || !bleDevice.gatt.connected) {
+    hablar('El bastón no está conectado.');
+    document.getElementById('idStatus').className = 'status error';
+    document.getElementById('idStatus').innerHTML = '❌ Conecta el bastón primero.';
+    return;
+  }
+  btn.disabled = true;
+  btn.textContent = '🔔 Sonando...';
+  try {
+    await bleCharRX.writeValue(new TextEncoder().encode('FIND'));
+    document.getElementById('idStatus').className = 'status ok';
+    document.getElementById('idStatus').innerHTML = '🔔 El bastón está sonando. Sigue el sonido (10 segundos).';
+    hablar('El bastón está sonando. Sigue el sonido para encontrarlo.');
+  } catch (err) {
+    document.getElementById('idStatus').className = 'status error';
+    document.getElementById('idStatus').innerHTML = '❌ No se pudo enviar la orden: ' + err.message;
+    hablar('No se pudo enviar la orden al bastón.');
+  }
+  setTimeout(function() {
+    btn.disabled = false;
+    btn.textContent = '🔔 Encontrar Bastón';
+  }, 10000);
 }
 
 function desconectarBLE() {
@@ -579,9 +623,21 @@ function procesarDatosBLE(event) {
 
     document.getElementById('g_df').textContent = d.df + ' mm';
     document.getElementById('g_dr').textContent = d.dr + ' mm';
-    document.getElementById('g_ang').textContent = d.ang + '°';
     document.getElementById('g_mod').textContent = d.mod;
     document.getElementById('batBaston').textContent = (d.bat !== undefined ? d.bat : '--') + '%';
+
+    // Aviso de batería baja del bastón (una sola vez hasta que recargue)
+    if (d.bat !== undefined && d.bat < 20 && !procesarDatosBLE._batAvisada) {
+      procesarDatosBLE._batAvisada = true;
+      hablar('Atención. Batería del bastón baja. Queda ' + d.bat + ' por ciento.');
+    }
+    if (d.bat !== undefined && d.bat >= 30) delete procesarDatosBLE._batAvisada;
+
+    // Confirmación de que el bastón está sonando (comando Encontrar Bastón)
+    if (d.find === 1) {
+      document.getElementById('idStatus').className = 'status ok';
+      document.getElementById('idStatus').innerHTML = '🔔 El bastón está sonando. Sigue el sonido.';
+    }
 
     const critico = (d.df < 300 || d.dr < 300);
     document.getElementById('g_alerta').style.display = critico ? 'block' : 'none';
@@ -596,7 +652,7 @@ function procesarDatosBLE(event) {
     const btnObs = document.getElementById('btnShareObs');
     if (d.df < 500 || d.dr < 500) {
       btnObs.disabled = false;
-      ultimoObstaculo = { df: d.df, dr: d.dr, ang: d.ang, mod: d.mod };
+      ultimoObstaculo = { df: d.df, dr: d.dr, mod: d.mod };
     } else {
       btnObs.disabled = true;
     }
@@ -639,6 +695,7 @@ function activarGPS() {
         ultimaPos = { lat: p.coords.latitude, lng: p.coords.longitude, prec: p.coords.accuracy };
         document.getElementById('lat').textContent = p.coords.latitude.toFixed(6);
         document.getElementById('lng').textContent = p.coords.longitude.toFixed(6);
+        actualizarSemaforos();
       }, null, { enableHighAccuracy: true });
     },
     function(err) {
@@ -664,7 +721,7 @@ function subirAFirebase(datos) {
   if (!deviceID || !ultimaPos || !currentUser) return;
   const data = {
     lat: ultimaPos.lat, lng: ultimaPos.lng, precision: ultimaPos.prec,
-    df: datos.df, dr: datos.dr, ang: datos.ang, mod: datos.mod,
+    df: datos.df, dr: datos.dr, mod: datos.mod,
     vib: datos.vib, bat: datos.bat, user: currentUser.email,
     timestamp: Date.now()
   };
@@ -733,6 +790,124 @@ function calcDist(lat1, lon1, lat2, lon2) {
 }
 
 // ============================================================
+// 5B. SEMÁFOROS CERCANOS (OpenStreetMap: highway=traffic_signals)
+//     Ayuda al cruce de calles y avenidas
+// ============================================================
+let semaforos = [];
+let aviso60 = false;
+let aviso20 = false;
+
+function buscarSemaforos() {
+  const status = document.getElementById('semaforoStatus');
+  const lista = document.getElementById('semaforosLista');
+  const btn = document.getElementById('btnSemaforos');
+
+  if (!ultimaPos) {
+    status.className = 'status warn';
+    status.innerHTML = '⚠️ Primero activa el GPS del celular.';
+    hablar('Primero activa el G P S.');
+    return;
+  }
+
+  btn.disabled = true;
+  btn.textContent = '⏳ Buscando...';
+  status.className = 'status info';
+  status.innerHTML = 'Buscando semáforos en 400 metros...';
+  hablar('Buscando semáforos cercanos.');
+
+  const query = '[out:json][timeout:10];node["highway"="traffic_signals"](around:400,' + ultimaPos.lat + ',' + ultimaPos.lng + ');out 10;';
+
+  fetch('https://overpass-api.de/api/interpreter', { method: 'POST', body: query })
+    .then(function(r) {
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return r.json();
+    })
+    .then(function(data) {
+      btn.disabled = false;
+      btn.textContent = '🚦 Buscar Semáforos Cercanos';
+
+      if (!data.elements || data.elements.length === 0) {
+        semaforos = [];
+        lista.innerHTML = '';
+        status.className = 'status warn';
+        status.innerHTML = 'No hay semáforos registrados en 400 m. Puede haber cruces sin semáforo o calles no mapeadas.';
+        hablar('No encontré semáforos cercanos registrados.');
+        return;
+      }
+
+      semaforos = data.elements.map(function(el) {
+        return { lat: el.lat, lon: el.lon };
+      });
+      aviso60 = false;
+      aviso20 = false;
+      actualizarSemaforos();
+
+      status.className = 'status ok';
+      status.innerHTML = '✅ ' + semaforos.length + ' semáforo(s) cerca. Camina y te aviso al acercarte.';
+      hablar('Encontré ' + semaforos.length + ' semáforos. El más cercano está a ' +
+             semaforos[0].dist.toFixed(0) + ' metros, hacia el ' + semaforos[0].rumbo + '.');
+    })
+    .catch(function(e) {
+      btn.disabled = false;
+      btn.textContent = '🚦 Buscar Semáforos Cercanos';
+      status.className = 'status error';
+      status.innerHTML = '❌ No se pudo consultar el mapa. Revisa tu conexión a internet e intenta de nuevo.';
+      console.error('Overpass semáforos:', e);
+    });
+}
+
+// Recalcula distancias a medida que el usuario camina (llamada por watchPosition)
+function actualizarSemaforos() {
+  if (!ultimaPos || semaforos.length === 0) return;
+
+  semaforos.forEach(function(s) {
+    s.dist = calcDist(ultimaPos.lat, ultimaPos.lng, s.lat, s.lon);
+    s.rumbo = calcRumbo(ultimaPos.lat, ultimaPos.lng, s.lat, s.lon);
+  });
+  semaforos.sort(function(a, b) { return a.dist - b.dist; });
+
+  // Lista visual (máximo 5)
+  const lista = document.getElementById('semaforosLista');
+  lista.innerHTML = '';
+  semaforos.slice(0, 5).forEach(function(s, i) {
+    const div = document.createElement('div');
+    div.className = 'lugar-card';
+    div.innerHTML = '<h4>🚦 Semáforo ' + (i === 0 ? '(más cercano)' : (i + 1)) + '</h4>' +
+      '<p>' + s.dist.toFixed(0) + ' metros • hacia el ' + s.rumbo + ' • ' +
+      '<a href="https://maps.google.com/?q=' + s.lat + ',' + s.lon + '" target="_blank">Ver en mapa</a></p>';
+    lista.appendChild(div);
+  });
+
+  // Avisos de voz por proximidad
+  const cerca = semaforos[0];
+  if (cerca.dist < 20 && !aviso20) {
+    aviso20 = true;
+    hablar('Estás llegando al semáforo. Detente y espera el momento seguro para cruzar.');
+    if (navigator.vibrate) navigator.vibrate([400, 200, 400]);
+  } else if (cerca.dist < 60 && !aviso60) {
+    aviso60 = true;
+    hablar('Te acercas a un semáforo, a unos ' + cerca.dist.toFixed(0) + ' metros, hacia el ' + cerca.rumbo + '.');
+    if (navigator.vibrate) navigator.vibrate(300);
+  }
+  // Si se aleja, se resetean los avisos
+  if (cerca.dist > 80) { aviso60 = false; aviso20 = false; }
+}
+
+// Rumbo cardinal (8 puntos) desde el usuario hacia el semáforo
+function calcRumbo(lat1, lon1, lat2, lon2) {
+  const toRad = function(a){ return a * Math.PI / 180; };
+  const toDeg = function(a){ return a * 180 / Math.PI; };
+  const dLon = toRad(lon2 - lon1);
+  const y = Math.sin(dLon) * Math.cos(toRad(lat2));
+  const x = Math.cos(toRad(lat1)) * Math.sin(toRad(lat2)) -
+            Math.sin(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.cos(dLon);
+  const brng = (toDeg(Math.atan2(y, x)) + 360) % 360;
+  const puntos = ['norte', 'noreste', 'este', 'sureste', 'sur', 'suroeste', 'oeste', 'noroeste'];
+  return puntos[Math.round(brng / 45) % 8];
+}
+
+
+// ============================================================
 // 6. COMPARTIR
 // ============================================================
 function compartirWhatsApp() {
@@ -798,7 +973,6 @@ function iniciarVistaRemota() {
     document.getElementById('r_bat').textContent = (data.bat !== undefined ? data.bat : '--') + '%';
     document.getElementById('r_df').textContent = data.df + ' mm';
     document.getElementById('r_dr').textContent = data.dr + ' mm';
-    document.getElementById('r_ang').textContent = data.ang + '°';
     document.getElementById('r_mod').textContent = data.mod;
 
     const peligro = (data.df < 300 || data.dr < 300);
