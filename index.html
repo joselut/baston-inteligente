@@ -61,7 +61,7 @@ input{width:100%;padding:14px;border:1px solid #ccc;border-radius:10px;font-size
 <div id="loginScreen">
   <img src="ISES_Logo.png" alt="Logo ISES - Instituto Superior Espíritu Santo" style="height:90px;margin-bottom:10px;" onerror="this.style.display='none'">
   <h2>Bastón Inteligente ISES</h2>
-  <div style="font-size:11px;color:#999;margin-top:-6px;">v6 · RGB KY-016 + detección de caídas</div>
+  <div style="font-size:11px;color:#999;margin-top:-6px;">v6.1 · mapa remoto sin parpadeo</div>
   <p style="color:#555;max-width:320px">
     Sistema de asistencia seguro.<br>
     Inicia sesión para identificar quién usa el bastón y quién monitorea.
@@ -229,7 +229,7 @@ input{width:100%;padding:14px;border:1px solid #ccc;border-radius:10px;font-size
 
 <script>
 // ============================================================
-// CONFIGURACIÓN FIREBASE - REEMPLAZA CON TUS CREDENCIALES REALES
+// CONFIGURACIÓN FIREBASE
 // ============================================================
 const firebaseConfig = {
   apiKey: "AIzaSyCXRoT0rw9DZq227T6qdiALndkK1Hxk9n0",
@@ -993,8 +993,14 @@ function iniciarVistaRemota() {
       divRC.style.display = 'none';
     }
 
-    document.getElementById('r_iframe').src =
-      'https://maps.google.com/maps?q=' + data.lat + ',' + data.lng + '&z=16&output=embed';
+    // Mapa: recargar SOLO si el usuario se movió más de ~10 metros
+    // (antes se recargaba en cada dato nuevo y la imagen parpadeaba)
+    const mapaMov = document.getElementById('r_iframe');
+    if (!mapaMov._lat || calcDist(mapaMov._lat, mapaMov._lng, data.lat, data.lng) > 10) {
+      mapaMov._lat = data.lat;
+      mapaMov._lng = data.lng;
+      mapaMov.src = 'https://maps.google.com/maps?q=' + data.lat + ',' + data.lng + '&z=16&output=embed';
+    }
 
     ultimaPos = { lat: data.lat, lng: data.lng };
   }, function(err) {
