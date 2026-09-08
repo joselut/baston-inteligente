@@ -61,7 +61,7 @@ input{width:100%;padding:14px;border:1px solid #ccc;border-radius:10px;font-size
 <div id="loginScreen">
   <img src="ISES_Logo.png" alt="Logo ISES - Instituto Superior Espíritu Santo" style="height:90px;margin-bottom:10px;" onerror="this.style.display='none'">
   <h2>Bastón Inteligente ISES</h2>
-  <div style="font-size:11px;color:#999;margin-top:-6px;">v6.1 · mapa remoto sin parpadeo</div>
+  <div style="font-size:11px;color:#999;margin-top:-6px;">v6.2 · sensor ultrasónico HC-SR04 · anti-falla de sensores</div>
   <p style="color:#555;max-width:320px">
     Sistema de asistencia seguro.<br>
     Inicia sesión para identificar quién usa el bastón y quién monitorea.
@@ -147,8 +147,8 @@ input{width:100%;padding:14px;border:1px solid #ccc;border-radius:10px;font-size
 
   <div class="card">
     <h2>⚠️ Sensores en Vivo</h2>
-    <div class="dato"><span>Obstáculo Frente:</span><strong id="g_df">-- mm</strong></div>
-    <div class="dato"><span>Obstáculo Bajo/Cordón:</span><strong id="g_dr">-- mm</strong></div>
+    <div class="dato"><span>Obstáculo Frente (HC-SR04):</span><strong id="g_df">-- mm</strong></div>
+    <div class="dato"><span>Obstáculo Bajo/Cordón (TOF10120):</span><strong id="g_dr">-- mm</strong></div>
     <div class="dato"><span>Modo Vibración:</span><strong id="g_mod">--</strong></div>
     <div id="g_alerta" class="alerta" role="alert" aria-live="assertive">⚠️ OBSTÁCULO MUY CERCANO</div>
     <div id="g_caida" class="alerta" role="alert" aria-live="assertive" style="display:none;background:#4a148c;">🚨 <span id="g_caida_txt">CAÍDA DETECTADA</span></div>
@@ -215,8 +215,8 @@ input{width:100%;padding:14px;border:1px solid #ccc;border-radius:10px;font-size
 
   <div class="card" id="remoteSensors" style="display:none;">
     <h2>⚠️ Estado de Sensores</h2>
-    <div class="dato"><span>Sensor Frente:</span><strong id="r_df">-- mm</strong></div>
-    <div class="dato"><span>Sensor Bajo/Cordón:</span><strong id="r_dr">-- mm</strong></div>
+    <div class="dato"><span>Sensor Frente (HC-SR04):</span><strong id="r_df">-- mm</strong></div>
+    <div class="dato"><span>Sensor Bajo/Cordón (TOF10120):</span><strong id="r_dr">-- mm</strong></div>
     <div class="dato"><span>Modo:</span><strong id="r_mod">--</strong></div>
     <div id="r_alerta" class="alerta" role="alert">⚠️ OBSTÁCULO DETECTADO CERCA DEL USUARIO</div>
     <div id="r_caida" class="alerta" role="alert" style="display:none;background:#4a148c;">🚨 <span id="r_caida_txt">¡CAÍDA DETECTADA DEL USUARIO!</span></div>
@@ -623,8 +623,10 @@ function procesarDatosBLE(event) {
       document.getElementById('cloudStatus').innerHTML = '✅ Subiendo datos como:<br><b>' + deviceID + '</b>';
     }
 
-    document.getElementById('g_df').textContent = d.df + ' mm';
-    document.getElementById('g_dr').textContent = d.dr + ' mm';
+    // -1 = sensor sin dato (desconectado/roto): se muestra "sin señal"
+    // y NUNCA dispara alertas (guarda anti-falla, igual que en el sketch)
+    document.getElementById('g_df').textContent = (d.df >= 0) ? d.df + ' mm' : 'sin señal';
+    document.getElementById('g_dr').textContent = (d.dr >= 0) ? d.dr + ' mm' : 'sin señal';
     document.getElementById('g_mod').textContent = d.mod;
     document.getElementById('batBaston').textContent = (d.bat !== undefined ? d.bat : '--') + '%';
 
@@ -641,8 +643,22 @@ function procesarDatosBLE(event) {
       document.getElementById('idStatus').innerHTML = '🔔 El bastón está sonando. Sigue el sonido.';
     }
 
-    const critico = (d.df < 300 || d.dr < 300);
+    // Guarda anti-falla: solo alerta con lectura VÁLIDA (> 0)
+    const critico = ((d.df > 0 && d.df < 300) || (d.dr > 0 && d.dr < 300));
     document.getElementById('g_alerta').style.display = critico ? 'block' : 'none';
+
+    // Alerta de caída/golpe (MPU-6050) en el gateway
+    const altG = d.alt || 'ninguna';
+    const divGC = document.getElementById('g_caida');
+    if (altG === 'caida') {
+      divGC.style.display = 'block';
+      document.getElementById('g_caida_txt').textContent = '¡CAÍDA DETECTADA DEL USUARIO!';
+    } else if (altG === 'golpe') {
+      divGC.style.display = 'block';
+      document.getElementById('g_caida_txt').textContent = 'GOLPE FUERTE DETECTADO EN EL BASTÓN';
+    } else {
+      divGC.style.display = 'none';
+    }
 
     if (critico && !document.getElementById('g_alerta').dataset.spoken) {
       hablar('Atención. Obstáculo muy cercano.');
@@ -652,7 +668,7 @@ function procesarDatosBLE(event) {
     if (!critico) delete document.getElementById('g_alerta').dataset.spoken;
 
     const btnObs = document.getElementById('btnShareObs');
-    if (d.df < 500 || d.dr < 500) {
+    if ((d.df > 0 && d.df < 500) || (d.dr > 0 && d.dr < 500)) {
       btnObs.disabled = false;
       ultimoObstaculo = { df: d.df, dr: d.dr, mod: d.mod };
     } else {
@@ -973,11 +989,11 @@ function iniciarVistaRemota() {
     document.getElementById('r_lng').textContent = data.lng.toFixed(6);
     document.getElementById('r_time').textContent = new Date(data.timestamp).toLocaleString();
     document.getElementById('r_bat').textContent = (data.bat !== undefined ? data.bat : '--') + '%';
-    document.getElementById('r_df').textContent = data.df + ' mm';
-    document.getElementById('r_dr').textContent = data.dr + ' mm';
+    document.getElementById('r_df').textContent = (data.df >= 0) ? data.df + ' mm' : 'sin señal';
+    document.getElementById('r_dr').textContent = (data.dr >= 0) ? data.dr + ' mm' : 'sin señal';
     document.getElementById('r_mod').textContent = data.mod;
 
-    const peligro = (data.df < 300 || data.dr < 300);
+    const peligro = ((data.df > 0 && data.df < 300) || (data.dr > 0 && data.dr < 300));
     document.getElementById('r_alerta').style.display = peligro ? 'block' : 'none';
 
     // Alerta de caída/golpe del usuario (MPU-6050)
