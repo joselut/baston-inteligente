@@ -62,7 +62,7 @@ input{width:100%;padding:14px;border:1px solid #ccc;border-radius:10px;font-size
 <div id="loginScreen">
   <img src="ISES_Logo.png" alt="Logo ISES - Instituto Superior Espíritu Santo" style="height:90px;margin-bottom:10px;" onerror="this.style.display='none'">
   <h2>Bastón Inteligente ISES</h2>
-  <div style="font-size:11px;color:#999;margin-top:-6px;">v6.2 · sensor ultrasónico HC-SR04 · anti-falla de sensores</div>
+  <div style="font-size:11px;color:#999;margin-top:-6px;">v6.6 · sensor ultrasónico HC-SR04 · anti-falla de sensores</div>
   <p style="color:#555;max-width:320px">
     Sistema de asistencia seguro.<br>
     Inicia sesión para identificar quién usa el bastón y quién monitorea.
@@ -114,6 +114,7 @@ input{width:100%;padding:14px;border:1px solid #ccc;border-radius:10px;font-size
     <div id="idStatus" class="status info">Esperando conexión Bluetooth</div>
     <div class="dato"><span>Device ID:</span><strong id="deviceID">--</strong></div>
     <div class="dato"><span>Batería Bastón:</span><strong id="batBaston">--</strong></div>
+    <div class="dato"><span>Último arranque:</span><strong id="rstBaston">--</strong></div>
     <button class="btn btn-ble" id="btnBLE" onclick="conectarBLE()" aria-label="Conectar bastón por bluetooth">
       🔗 Conectar Bastón (Bluetooth)
     </button>
@@ -252,6 +253,10 @@ let deviceID = null;
 let bleDevice = null;
 let bleChar = null;
 let bleCharRX = null;
+let desconexionPedida = false;   // true = el usuario tocó "Desconectar"
+let reconectando = false;
+let turnoBLE = 0;                // invalida una reconexión vieja si el usuario actúa
+let wakeLock = null;
 let gpsActivo = false;
 let ultimaPos = null;
 let ultimoObstaculo = null;
@@ -522,6 +527,10 @@ async function conectarBLE() {
     return;
   }
 
+  desconexionPedida = true;   // corta una reconexión automática en curso
+  turnoBLE++; reconectando = false;
+  // Cancela una conexión pendiente: un bastón ya conectado no aparece en la lista
+  if (bleDevice) bleDevice.gatt.disconnect();
   btn.disabled = true;
   btn.textContent = 'Buscando bastón...';
 
@@ -531,32 +540,18 @@ async function conectarBLE() {
       optionalServices: ['6e400001-b5a3-f393-e0a9-e50e24dcca9e']
     });
 
-    const server = await bleDevice.gatt.connect();
-    const service = await server.getPrimaryService('6e400001-b5a3-f393-e0a9-e50e24dcca9e');
-    bleChar = await service.getCharacteristic('6e400003-b5a3-f393-e0a9-e50e24dcca9e');
+    desconexionPedida = false;
+    // Misma función siempre: el navegador no la registra dos veces
+    bleDevice.addEventListener('gattserverdisconnected', alDesconectarse);
+    await abrirCanalBLE();
 
-    // Canal de escritura (RX del ESP32): necesario para "Encontrar Bastón"
-    bleCharRX = await service.getCharacteristic('6e400002-b5a3-f393-e0a9-e50e24dcca9e');
-
-    await bleChar.startNotifications();
-    bleChar.addEventListener('characteristicvaluechanged', procesarDatosBLE);
-
-    // Detectar desconexión física del bastón
-    bleDevice.addEventListener('gattserverdisconnected', function() {
-      status.className = 'status error';
-      status.innerHTML = '❌ El bastón se desconectó (apagado o fuera de alcance).';
-      hablar('El bastón se desconectó.');
-      restaurarConexionBLE();
-    });
-
-    status.className = 'status ok';
-    status.innerHTML = '✅ Bastón conectado por Bluetooth';
-    btn.style.display = 'none';
-    document.getElementById('btnDesconectar').style.display = 'block';
-    document.getElementById('btnEncontrar').style.display = 'block';
+    mostrarConectado();
     hablar('Bastón conectado correctamente.');
+    mantenerPantalla();
 
   } catch (err) {
+    desconexionPedida = true;   // conexión a medias: cerrar sin reintentar
+    if (bleDevice && bleDevice.gatt.connected) bleDevice.gatt.disconnect();
     restaurarConexionBLE();
     status.className = 'status error';
     if (err.name === 'NotFoundError') {
@@ -569,6 +564,69 @@ async function conectarBLE() {
     hablar('Error al conectar. Intenta de nuevo.');
   }
 }
+
+async function abrirCanalBLE() {
+  const server = await bleDevice.gatt.connect();
+  const service = await server.getPrimaryService('6e400001-b5a3-f393-e0a9-e50e24dcca9e');
+  bleChar = await service.getCharacteristic('6e400003-b5a3-f393-e0a9-e50e24dcca9e');
+  // Canal de escritura (RX del ESP32): necesario para "Encontrar Bastón"
+  bleCharRX = await service.getCharacteristic('6e400002-b5a3-f393-e0a9-e50e24dcca9e');
+  bleChar.addEventListener('characteristicvaluechanged', procesarDatosBLE);
+  await bleChar.startNotifications();
+}
+
+function mostrarConectado() {
+  const status = document.getElementById('idStatus');
+  status.className = 'status ok';
+  status.innerHTML = '✅ Bastón conectado por Bluetooth';
+  document.getElementById('btnBLE').style.display = 'none';
+  document.getElementById('btnDesconectar').style.display = 'block';
+  document.getElementById('btnEncontrar').style.display = 'block';
+}
+
+// El bastón se apagó, se reinició o quedó fuera de alcance:
+// reintenta solo durante unos 2 minutos, sin que el usuario toque nada
+async function alDesconectarse() {
+  if (desconexionPedida || reconectando) return;
+  reconectando = true;
+  const mio = ++turnoBLE;
+  const status = document.getElementById('idStatus');
+  restaurarConexionBLE();
+  deviceID = null;
+  status.className = 'status warn';
+  status.innerHTML = '⏳ El bastón se desconectó. Reconectando...';
+  hablar('El bastón se desconectó. Intentando reconectar.');
+  const limite = Date.now() + 120000;
+  while (Date.now() < limite) {
+    await new Promise(function(ok) { setTimeout(ok, 3000); });
+    if (mio !== turnoBLE) return;
+    try {
+      await abrirCanalBLE();
+      if (mio !== turnoBLE) return;
+      reconectando = false;
+      mostrarConectado();
+      hablar('Bastón reconectado.');
+      return;
+    } catch (e) {
+      if (mio !== turnoBLE) return;
+      console.warn('Reintento BLE:', e.message);
+    }
+  }
+  reconectando = false;
+  status.className = 'status error';
+  status.innerHTML = '❌ No se pudo reconectar. Verifica que el bastón esté encendido y toca Conectar.';
+  hablar('No se pudo reconectar el bastón. Verifica que esté encendido.');
+}
+
+// Con la pantalla apagada Chrome suspende el Bluetooth y el GPS de la página
+async function mantenerPantalla() {
+  if (!('wakeLock' in navigator)) return;
+  try { wakeLock = await navigator.wakeLock.request('screen'); }
+  catch (e) { console.warn('Pantalla siempre encendida no disponible:', e.message); }
+}
+document.addEventListener('visibilitychange', function() {
+  if (document.visibilityState === 'visible' && bleDevice && bleDevice.gatt.connected) mantenerPantalla();
+});
 
 function restaurarConexionBLE() {
   const btn = document.getElementById('btnBLE');
@@ -608,12 +666,20 @@ async function encontrarBaston() {
 }
 
 function desconectarBLE() {
-  if (bleDevice && bleDevice.gatt.connected) bleDevice.gatt.disconnect();
+  desconexionPedida = true;
+  turnoBLE++; reconectando = false;
+  if (wakeLock) { wakeLock.release().catch(function(){}); wakeLock = null; }
+  if (bleDevice) bleDevice.gatt.disconnect();
   restaurarConexionBLE();
   document.getElementById('idStatus').className = 'status info';
   document.getElementById('idStatus').innerHTML = 'Desconectado';
   deviceID = null;
 }
+
+const TEXTO_RST = {
+  encendido: 'encendido normal', baja_tension: '⚠️ reinicio por baja tensión',
+  error: '⚠️ reinicio por error', watchdog: '⚠️ reinicio por bloqueo', otro: 'otro'
+};
 
 function procesarDatosBLE(event) {
   const value = new TextDecoder().decode(event.target.value);
@@ -632,7 +698,9 @@ function procesarDatosBLE(event) {
     document.getElementById('g_df').textContent = (d.df >= 0) ? d.df + ' mm' : 'sin señal';
     document.getElementById('g_dr').textContent = (d.dr >= 0) ? d.dr + ' mm' : 'sin señal';
     document.getElementById('g_mod').textContent = d.mod;
-    document.getElementById('batBaston').textContent = (d.bat !== undefined ? d.bat : '--') + '%';
+    document.getElementById('batBaston').textContent = (d.bat !== undefined ? d.bat : '--') + '%' +
+      (d.vbat !== undefined ? ' (' + d.vbat.toFixed(2) + ' V)' : '');
+    if (d.rst) document.getElementById('rstBaston').textContent = TEXTO_RST[d.rst] || d.rst;
 
     // Aviso de batería baja del bastón (una sola vez hasta que recargue)
     if (d.bat !== undefined && d.bat < 20 && !procesarDatosBLE._batAvisada) {
@@ -663,6 +731,12 @@ function procesarDatosBLE(event) {
     } else {
       divGC.style.display = 'none';
     }
+    // Aviso hablado una sola vez por evento
+    if (altG !== procesarDatosBLE._alt) {
+      if (altG === 'caida') hablar('Atención. Caída detectada.');
+      else if (altG === 'golpe') hablar('Golpe fuerte detectado en el bastón.');
+      procesarDatosBLE._alt = altG;
+    }
 
     if (critico && !document.getElementById('g_alerta').dataset.spoken) {
       hablar('Atención. Obstáculo muy cercano.');
@@ -679,7 +753,7 @@ function procesarDatosBLE(event) {
       btnObs.disabled = true;
     }
 
-    if (gpsActivo && ultimaPos) subirAFirebase(d);
+    subirAFirebase(d);
   } catch (e) { console.error('JSON inválido del bastón:', e); }
 }
 
@@ -739,12 +813,20 @@ function activarGPS() {
   );
 }
 
+// Sube cada 2 s, o enseguida si cambia el estado de caída/golpe.
+// Sin GPS también sube (lat/lng en null): una caída no se puede perder.
+let ultimaSubida = 0, ultimaAltSubida = 'ninguna';
 function subirAFirebase(datos) {
-  if (!deviceID || !ultimaPos || !currentUser) return;
+  if (!deviceID || !currentUser) return;
+  const alt = datos.alt || 'ninguna';
+  if (alt === ultimaAltSubida && Date.now() - ultimaSubida < 2000) return;
+  ultimaSubida = Date.now();
+  ultimaAltSubida = alt;
+  const pos = (gpsActivo && ultimaPos) ? ultimaPos : { lat: null, lng: null, prec: null };
   const data = {
-    lat: ultimaPos.lat, lng: ultimaPos.lng, precision: ultimaPos.prec,
+    lat: pos.lat, lng: pos.lng, precision: pos.prec,
     df: datos.df, dr: datos.dr, mod: datos.mod,
-    vib: datos.vib, bat: datos.bat, alt: (datos.alt || 'ninguna'), user: currentUser.email,
+    vib: datos.vib, bat: (datos.bat !== undefined ? datos.bat : null), alt: alt, user: currentUser.email,
     timestamp: Date.now()
   };
   database.ref('devices/' + deviceID + '/data').set(data)
@@ -940,7 +1022,7 @@ function compartirWhatsApp() {
 
 function compartirObstaculo() {
   if (!ultimaPos || !ultimoObstaculo) return;
-  const msg = '🦯 *ALERTA BASTÓN ISES*\n⚠️ Obstáculo detectado a ' + ultimoObstaculo.df + ' mm (frente) y ' + ultimoObstaculo.dr + ' mm (lateral).\n📍 https://maps.google.com/?q=' + ultimaPos.lat + ',' + ultimaPos.lng + '\n🕐 ' + new Date().toLocaleString();
+  const msg = '🦯 *ALERTA BASTÓN ISES*\n⚠️ Obstáculo detectado a ' + ultimoObstaculo.df + ' mm (frente) y ' + ultimoObstaculo.dr + ' mm (bajo/cordón).\n📍 https://maps.google.com/?q=' + ultimaPos.lat + ',' + ultimaPos.lng + '\n🕐 ' + new Date().toLocaleString();
   if (navigator.share) {
     navigator.share({ title: 'Alerta Bastón ISES', text: msg })
       .catch(function(){ /* usuario canceló, no es error */ });
@@ -953,6 +1035,25 @@ function compartirObstaculo() {
 // 7. SEGUIMIENTO REMOTO
 // ============================================================
 let remoteListener = null;
+let posRemota = null;   // separada de la posición de este celular
+let remotoUltimo = 0, remotoID = '', remotoAlt = 'ninguna';
+
+// Firebase guarda el último dato para siempre: avisar si ya es viejo
+function mostrarFrescura() {
+  if (!remotoUltimo) return;
+  const seg = Math.round((Date.now() - remotoUltimo) / 1000);
+  const status = document.getElementById('remoteStatus');
+  if (seg > 60) {
+    status.className = 'status warn';
+    status.textContent = '⚠️ Sin datos nuevos de ' + remotoID + ' desde ' + new Date(remotoUltimo).toLocaleString() +
+      '. El bastón puede estar apagado o el celular sin conexión. Lo que ves abajo es lo último recibido.';
+  } else {
+    status.className = 'status ok';
+    status.textContent = '✅ Conectado a ' + remotoID;
+  }
+}
+setInterval(mostrarFrescura, 10000);
+
 function iniciarVistaRemota() {
   const id = document.getElementById('inputID').value.trim().toUpperCase();
   const status = document.getElementById('remoteStatus');
@@ -963,6 +1064,8 @@ function iniciarVistaRemota() {
     return;
   }
   if (remoteListener) remoteListener.off();
+  remotoUltimo = 0;
+  remotoAlt = 'ninguna';
   status.className = 'status info';
   status.innerHTML = '⏳ Conectando a ' + id + '...';
 
@@ -984,15 +1087,17 @@ function iniciarVistaRemota() {
       status.innerHTML = '⚠️ Sin datos para ' + id + '. El bastón puede estar apagado o el celular gateway desconectado.';
       return;
     }
-    status.className = 'status ok';
-    status.innerHTML = '✅ Conectado a ' + id;
+    remotoUltimo = data.timestamp;
+    remotoID = id;
+    mostrarFrescura();
     document.getElementById('remoteData').style.display = 'block';
     document.getElementById('remoteSensors').style.display = 'block';
 
-    document.getElementById('r_lat').textContent = data.lat.toFixed(6);
-    document.getElementById('r_lng').textContent = data.lng.toFixed(6);
+    const hayPos = typeof data.lat === 'number' && typeof data.lng === 'number';
+    document.getElementById('r_lat').textContent = hayPos ? data.lat.toFixed(6) : 'sin GPS';
+    document.getElementById('r_lng').textContent = hayPos ? data.lng.toFixed(6) : 'sin GPS';
     document.getElementById('r_time').textContent = new Date(data.timestamp).toLocaleString();
-    document.getElementById('r_bat').textContent = (data.bat !== undefined ? data.bat : '--') + '%';
+    document.getElementById('r_bat').textContent = (data.bat != null ? data.bat : '--') + '%';
     document.getElementById('r_df').textContent = (data.df >= 0) ? data.df + ' mm' : 'sin señal';
     document.getElementById('r_dr').textContent = (data.dr >= 0) ? data.dr + ' mm' : 'sin señal';
     document.getElementById('r_mod').textContent = data.mod;
@@ -1012,17 +1117,23 @@ function iniciarVistaRemota() {
     } else {
       divRC.style.display = 'none';
     }
+    if (altR !== remotoAlt) {
+      const reciente = Date.now() - data.timestamp < 60000;
+      if (reciente && altR === 'caida') hablar('Alerta. Caída detectada del usuario del bastón.');
+      else if (reciente && altR === 'golpe') hablar('Golpe fuerte detectado en el bastón.');
+      remotoAlt = altR;
+    }
 
     // Mapa: recargar SOLO si el usuario se movió más de ~10 metros
     // (antes se recargaba en cada dato nuevo y la imagen parpadeaba)
     const mapaMov = document.getElementById('r_iframe');
-    if (!mapaMov._lat || calcDist(mapaMov._lat, mapaMov._lng, data.lat, data.lng) > 10) {
+    if (hayPos && (!mapaMov._lat || calcDist(mapaMov._lat, mapaMov._lng, data.lat, data.lng) > 10)) {
       mapaMov._lat = data.lat;
       mapaMov._lng = data.lng;
       mapaMov.src = 'https://maps.google.com/maps?q=' + data.lat + ',' + data.lng + '&z=16&output=embed';
     }
 
-    ultimaPos = { lat: data.lat, lng: data.lng };
+    if (hayPos) posRemota = { lat: data.lat, lng: data.lng };
   }, function(err) {
     respondio = true;
     status.className = 'status error';
@@ -1032,8 +1143,8 @@ function iniciarVistaRemota() {
 }
 
 function compartirRemoto() {
-  if (!ultimaPos) return;
-  const msg = '🦯 Bastón Inteligente ISES - Seguimiento\n📍 https://maps.google.com/?q=' + ultimaPos.lat + ',' + ultimaPos.lng;
+  if (!posRemota) { alert('Todavía no hay ubicación del bastón.'); return; }
+  const msg = '🦯 Bastón Inteligente ISES - Seguimiento\n📍 https://maps.google.com/?q=' + posRemota.lat + ',' + posRemota.lng;
   window.open('https://wa.me/?text=' + encodeURIComponent(msg), '_blank');
 }
 
